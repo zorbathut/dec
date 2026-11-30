@@ -73,6 +73,7 @@ All notable changes to this project will be documented in this file.
 * Typo in the shared-reference mismatch error message.
 * The error for two non-`.Shared()` references to one object no longer claims that the second was shared.
 * Warnings for serializing a type that can't be constructed were incorrectly formatted.
+* Spurious "cannot be constructed" warning for an `IRecordable` without a parameterless constructor that a `Recorder.WithFactory` factory builds.
 * Stale "cannot be constructed" warnings, or missing ones, for converted types after `Config.ConverterFactory` changed.
 * A gnarly error caused when checksumming a multidimensional array holding both RecordAsThis() elements and nulls.
 * `Recorder.Clone` of an object whose `Record()` reads fields but writes none crashed with a NullReferenceException.

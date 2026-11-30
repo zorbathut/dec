@@ -702,6 +702,155 @@ namespace DecTest
             Assert.AreEqual(0, deserialized.one.value);
         }
 
+        public class NoCtorItem : Dec.IRecordable
+        {
+            public int value;
+
+            public NoCtorItem(int value)
+            {
+                this.value = value;
+            }
+
+            public void Record(Dec.Recorder recorder)
+            {
+                recorder.Record(ref value, "value");
+            }
+        }
+
+        public class NoCtorItemDerived : NoCtorItem
+        {
+            public NoCtorItemDerived(int value) : base(value) { }
+        }
+
+        private static NoCtorItem NoCtorItemMake(Type type)
+        {
+            return type == typeof(NoCtorItemDerived) ? new NoCtorItemDerived(0) : new NoCtorItem(0);
+        }
+
+        public class NoCtorHolder : Dec.IRecordable
+        {
+            public NoCtorItem item;
+
+            public void Record(Dec.Recorder recorder)
+            {
+                recorder.Record(ref item, "item");
+            }
+        }
+
+        public class NoCtorHolderBaseFactory : Dec.IRecordable
+        {
+            public NoCtorItem item;
+
+            public void Record(Dec.Recorder recorder)
+            {
+                recorder.WithFactory(new Dictionary<Type, Func<Type, object>>() { { typeof(NoCtorItem), NoCtorItemMake } }).Record(ref item, "item");
+            }
+        }
+
+        public class NoCtorHolderDerivedFactory : Dec.IRecordable
+        {
+            public NoCtorItem item;
+
+            public void Record(Dec.Recorder recorder)
+            {
+                recorder.WithFactory(new Dictionary<Type, Func<Type, object>>() { { typeof(NoCtorItemDerived), NoCtorItemMake } }).Record(ref item, "item");
+            }
+        }
+
+        private static bool IsCannotConstructWarning(string warning, Type type)
+        {
+            return warning.Contains("cannot be constructed") && warning.Contains(type.ToString());
+        }
+
+        // Validation doesn't carry Recorder factories, so it warns regardless of what a factory covers.
+        [Test]
+        public void NoDefaultConstructor_FactoryCovers([ValuesExcept(RecorderMode.Validation)] RecorderMode mode)
+        {
+            var deserialized = DoRecorderRoundTrip(new NoCtorHolderBaseFactory { item = new NoCtorItem(5) }, mode);
+
+            Assert.AreEqual(typeof(NoCtorItem), deserialized.item.GetType());
+            Assert.AreEqual(5, deserialized.item.value);
+        }
+
+        [Test]
+        public void NoDefaultConstructor_BaseFactoryCovers([ValuesExcept(RecorderMode.Validation)] RecorderMode mode)
+        {
+            var deserialized = DoRecorderRoundTrip(new NoCtorHolderBaseFactory { item = new NoCtorItemDerived(5) }, mode);
+
+            Assert.AreEqual(typeof(NoCtorItemDerived), deserialized.item.GetType());
+            Assert.AreEqual(5, deserialized.item.value);
+        }
+
+        // The round trips that warn lose the unconstructible object, so Checksum's comparison of input and result can't match.
+        [Test]
+        public void NoDefaultConstructor_SubclassFactory_Warns([ValuesExcept(RecorderMode.Checksum)] RecorderMode mode)
+        {
+            var deserialized = DoRecorderRoundTrip(new NoCtorHolderDerivedFactory { item = new NoCtorItem(5) }, mode, expectWriteWarnings: true, expectReadErrors: true, errorValidator: err => err.Contains("without a no-argument constructor"), warningValidator: wrn => IsCannotConstructWarning(wrn, typeof(NoCtorItem)));
+
+            Assert.IsNull(deserialized.item);
+        }
+
+        public class NoCtorNesting : Dec.IRecordable
+        {
+            public NoCtorItem inner;
+
+            public NoCtorNesting(int unused) { }
+
+            public void Record(Dec.Recorder recorder)
+            {
+                recorder.Record(ref inner, "inner");
+            }
+        }
+
+        public class NoCtorNestingHolder : Dec.IRecordable
+        {
+            public NoCtorNesting outer;
+
+            public void Record(Dec.Recorder recorder)
+            {
+                recorder.WithFactory(new Dictionary<Type, Func<Type, object>>() { { typeof(NoCtorNesting), _ => new NoCtorNesting(0) }, { typeof(NoCtorItem), NoCtorItemMake } }).Record(ref outer, "outer");
+            }
+        }
+
+        [Test]
+        public void NoDefaultConstructor_FactoryOutOfScope_Warns([ValuesExcept(RecorderMode.Checksum, RecorderMode.Validation)] RecorderMode mode)
+        {
+            // The factory covers both types, but only at the position it was given for; the nested Record inside NoCtorNesting has none.
+            var holder = new NoCtorNestingHolder { outer = new NoCtorNesting(0) { inner = new NoCtorItem(5) } };
+
+            var deserialized = DoRecorderRoundTrip(holder, mode, expectWriteWarnings: true, expectReadErrors: true, errorValidator: err => err.Contains("without a no-argument constructor") && err.Contains(typeof(NoCtorItem).ToString()), warningValidator: wrn => IsCannotConstructWarning(wrn, typeof(NoCtorItem)) && !wrn.Contains(typeof(NoCtorNesting).ToString()));
+
+            Assert.IsNotNull(deserialized.outer);
+            Assert.IsNull(deserialized.outer.inner);
+        }
+
+        [Test]
+        public void NoDefaultConstructor_SameTypeWithAndWithout([ValuesExcept(RecorderMode.Checksum, RecorderMode.Validation)] RecorderMode mode, [Values] bool withFirst)
+        {
+            void RoundTripWithout()
+            {
+                var without = DoRecorderRoundTrip(new NoCtorHolder { item = new NoCtorItem(5) }, mode, expectWriteWarnings: true, expectReadErrors: true, errorValidator: err => err.Contains("without a no-argument constructor"), warningValidator: wrn => IsCannotConstructWarning(wrn, typeof(NoCtorItem)));
+                Assert.IsNull(without.item);
+            }
+
+            void RoundTripWith()
+            {
+                var with = DoRecorderRoundTrip(new NoCtorHolderBaseFactory { item = new NoCtorItem(5) }, mode);
+                Assert.AreEqual(5, with.item.value);
+            }
+
+            if (withFirst)
+            {
+                RoundTripWith();
+                RoundTripWithout();
+            }
+            else
+            {
+                RoundTripWithout();
+                RoundTripWith();
+            }
+        }
+
         public class SharedDictionaryHolder : Dec.IRecordable
         {
             public static readonly Dictionary<Type, Func<Type, object>> Factories = new Dictionary<Type, Func<Type, object>>() { { typeof(Factoried), type => Activator.CreateInstance(type) } };

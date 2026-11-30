@@ -2364,10 +2364,10 @@ namespace Dec
                 {
                     if (!isConditional || (value as IConditionalRecordable).ShouldRecord(node.UserSettings))
                     {
-                        // Check if this type can be reconstructed
-                        if (!constructible)
+                        // Check if this type can be reconstructed; a factory covering it here is the user vouching for it, even though it may return null and fall back to the missing constructor
+                        if (!constructible && node.RecorderSettings.FactoryFor(valType) == null)
                         {
-                            Dbg.Wrn($"[{node.Path.Serialize()}]: Serializing type {valType} which implements IRecordable but cannot be constructed (missing no-argument constructor). This object will fail to deserialize!");
+                            Dbg.Wrn($"[{node.Path.Serialize()}]: Serializing type {valType} which implements IRecordable but cannot be constructed (missing no-argument constructor, and no Recorder.WithFactory factory covers it). This object will fail to deserialize!");
                         }
 
                         node.WriteRecord(value as IRecordable);
