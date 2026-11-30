@@ -701,5 +701,27 @@ namespace DecTest
             Assert.IsInstanceOf(typeof(FactoriedDerivedSibling), element.one);
             Assert.AreEqual(0, deserialized.one.value);
         }
+
+        public class SharedDictionaryHolder : Dec.IRecordable
+        {
+            public static readonly Dictionary<Type, Func<Type, object>> Factories = new Dictionary<Type, Func<Type, object>>() { { typeof(Factoried), type => Activator.CreateInstance(type) } };
+
+            public Factoried item;
+
+            public void Record(Dec.Recorder recorder)
+            {
+                recorder.WithFactory(Factories).Record(ref item, "item");
+            }
+        }
+
+        [Test]
+        public void FactoryDictionaryUnchanged([Values] RecorderMode mode)
+        {
+            var deserialized = DoRecorderRoundTrip(new SharedDictionaryHolder { item = new FactoriedDerivedDouble() }, mode);
+
+            Assert.IsInstanceOf<FactoriedDerivedDouble>(deserialized.item);
+            Assert.AreEqual(1, SharedDictionaryHolder.Factories.Count);
+            Assert.IsTrue(SharedDictionaryHolder.Factories.ContainsKey(typeof(Factoried)));
+        }
     }
 }

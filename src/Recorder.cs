@@ -263,54 +263,49 @@ namespace Dec
                 return rv;
             }
 
-            internal IRecordable CreateRecordableFromFactory(Type type, string name, ReaderNode node)
+            // The factory that builds `type` here: one registered for the type itself or its nearest base class that has one.
+            internal Func<Type, object> FactoryFor(Type type)
             {
-                // Iterate back to the appropriate type.
-                Type targetType = type;
-                Func<Type, object> maker = null;
-                while (targetType != null)
+                if (factories == null)
                 {
-                    if (factories.TryGetValue(targetType, out maker))
-                    {
-                        break;
-                    }
-
-                    targetType = targetType.BaseType;
+                    return null;
                 }
 
+                for (Type targetType = type; targetType != null; targetType = targetType.BaseType)
+                {
+                    if (factories.TryGetValue(targetType, out var maker))
+                    {
+                        return maker;
+                    }
+                }
+
+                return null;
+            }
+
+            internal IRecordable CreateRecordableFromFactory(Type type, string name, ReaderNode node)
+            {
+                var maker = FactoryFor(type);
                 if (maker == null)
                 {
                     return (IRecordable)type.CreateInstanceSafe(name, node);
                 }
+
+                var obj = maker(type);
+
+                if (obj == null)
+                {
+                    // fall back to default behavior
+                    return (IRecordable)type.CreateInstanceSafe(name, node);
+                }
+                else if (!type.IsAssignableFrom(obj.GetType()))
+                {
+                    Dbg.Err($"Custom factory generated {obj.GetType()} when {type} was expected; falling back on a default object");
+                    return (IRecordable)type.CreateInstanceSafe(name, node);
+                }
                 else
                 {
-                    // want to propogate this throughout the factories list to save on time later
-                    // we're actually doing the same BaseType thing again, starting from scratch
-                    Type writeType = type;
-                    while (writeType != targetType)
-                    {
-                        factories[writeType] = maker;
-                        writeType = writeType.BaseType;
-                    }
-
-                    // oh right and I guess we should actually make the thing too
-                    var obj = maker(type);
-
-                    if (obj == null)
-                    {
-                        // fall back to default behavior
-                        return (IRecordable)type.CreateInstanceSafe(name, node);
-                    }
-                    else if (!type.IsAssignableFrom(obj.GetType()))
-                    {
-                        Dbg.Err($"Custom factory generated {obj.GetType()} when {type} was expected; falling back on a default object");
-                        return (IRecordable)type.CreateInstanceSafe(name, node);
-                    }
-                    else
-                    {
-                        // now that we've checked this is of the right type
-                        return (IRecordable)obj;
-                    }
+                    // now that we've checked this is of the right type
+                    return (IRecordable)obj;
                 }
             }
         }
@@ -399,9 +394,7 @@ namespace Dec
         ///
         /// Be aware that any classes created with a factory callback added *cannot* be referenced from multiple places in Record hierarchy - the normal ref structure does not function with them.
         /// Also, be aware that excessively deep hierarchies full of factory callbacks may result in performance issues when writing pretty-print XML; this is not likely to be a problem in normal code, however.
-        /// For performance's sake, this function does not duplicate `factories` and may modify it for efficiency reasons.
-        /// It can be reused, but should not be modified by the user once passed into a function once.
-        /// Recorder may modify this for caching purposes; if using multithreading, each concurrent Recorder call must use its own `factories` dictionary instance.
+        /// `factories` will not be modified and can be used among multiple threads, but don't modify it while it's in-flight.
         ///
         /// This is incompatible with Shared().
         /// </remarks>

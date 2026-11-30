@@ -56,6 +56,7 @@ All notable changes to this project will be documented in this file.
     * Over 1000 back-to-back calls, gen2 collections went from 16 to 0 for Clone and from 6 to 0 for Checksum, and 99th-percentile Clone time fell from about 39 ms to under 9 ms.
     * `Recorder.Read` and `Recorder.Write` of the save took the same time. Read allocated 31% less. That build already had the first XML-reading improvement, worth about 25% of synthetic Read time, and most of this Read time is spent in the game's own code.
 * RecorderEnumerator: Skip `<>l__initialThreadId` and reset it to an invalid value on deserialization, making behavior and checksums slightly more reliable.
+* `Recorder.WithFactory` leaves its factory dictionary unmodified, so one dictionary can be shared between concurrent Recorder calls.
 * `Dec.Path` is now somewhat more specific.
 * Duplicate reference IDs in a Record are now reported instead of silently overwriting each other.
 * A reference ID that is also a dec path is now reported.
