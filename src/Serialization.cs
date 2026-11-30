@@ -2313,10 +2313,12 @@ namespace Dec
                 if (converter != null)
                 {
                     strategy.kind = ComposeKind.Convertible;
+                    // ConverterString and ConverterFactory build their own objects; ConverterRecord is handed a default-constructed one
+                    bool constructible = !(converter is ConverterRecord) || valType.CanBeDefaultConstructed();
                     fallthrough = (node, value, fi) =>
                     {
                         // Check if this type can be reconstructed with its converter
-                        if (!valType.CanBeConstructed())
+                        if (!constructible)
                         {
                             Dbg.Wrn($"[{node.Path.Serialize()}]: Serializing type {valType} with converter {converter.GetType().Name} but the type cannot be constructed (missing no-argument constructor for ConverterRecord, or no ConverterString/ConverterFactory). This object will fail to deserialize.");
                         }
@@ -2355,6 +2357,7 @@ namespace Dec
             if (typeof(IRecordable).IsAssignableFrom(valType))
             {
                 bool isConditional = typeof(IConditionalRecordable).IsAssignableFrom(valType);
+                bool constructible = valType.CanBeDefaultConstructed();
 
                 strategy.kind = ComposeKind.Recordable;
                 strategy.writer = (node, value, fi) =>
@@ -2362,7 +2365,7 @@ namespace Dec
                     if (!isConditional || (value as IConditionalRecordable).ShouldRecord(node.UserSettings))
                     {
                         // Check if this type can be reconstructed
-                        if (!valType.CanBeConstructed())
+                        if (!constructible)
                         {
                             Dbg.Wrn($"[{node.Path.Serialize()}]: Serializing type {valType} which implements IRecordable but cannot be constructed (missing no-argument constructor). This object will fail to deserialize!");
                         }

@@ -468,5 +468,88 @@ namespace DecTest
                 Dec.Config.ConverterFactory = null;
             }
         }
+
+        public class CtorlessConverted
+        {
+            public int x;
+
+            public CtorlessConverted(int x)
+            {
+                this.x = x;
+            }
+        }
+
+        public class CtorlessConvertedRecordDynamic : Dec.ConverterRecordDynamic
+        {
+            public override object Record(ref object input, Dec.Recorder recorder)
+            {
+                var converted = (CtorlessConverted)input;
+                recorder.Record(ref converted.x, "x");
+                return converted;
+            }
+        }
+
+        public class CtorlessConvertedFactoryDynamic : Dec.ConverterFactoryDynamic
+        {
+            public override void Write(object input, Dec.Recorder recorder)
+            {
+                var converted = (CtorlessConverted)input;
+                recorder.Record(ref converted.x, "x");
+            }
+
+            public override object Create(Dec.Recorder recorder)
+            {
+                return new CtorlessConverted(0);
+            }
+
+            public override void Read(ref object input, Dec.Recorder recorder)
+            {
+                var converted = (CtorlessConverted)input;
+                recorder.Record(ref converted.x, "x");
+            }
+        }
+
+        public class CtorlessConvertedHolder : Dec.IRecordable
+        {
+            public CtorlessConverted value;
+
+            public void Record(Dec.Recorder recorder)
+            {
+                recorder.Record(ref value, "value");
+            }
+        }
+
+        [Test]
+        public void ConverterFactoryChange_ConstructibilityRecomputed([Values] bool recordFirst)
+        {
+            // A ConverterRecord can't build a type with no parameterless constructor, so writing warns; a ConverterFactory builds it itself, so writing doesn't.
+            void WriteWith(bool record)
+            {
+                Dec.Config.ConverterFactory = t => t == typeof(CtorlessConverted) ? (record ? new CtorlessConvertedRecordDynamic() : (Dec.Converter)new CtorlessConvertedFactoryDynamic()) : null;
+
+                var holder = new CtorlessConvertedHolder { value = new CtorlessConverted(5) };
+                if (record)
+                {
+                    ExpectWarnings(() => Dec.Recorder.Write(holder), wrn => wrn.Contains("cannot be constructed") && wrn.Contains(typeof(CtorlessConverted).ToString()));
+                }
+                else
+                {
+                    Dec.Recorder.Write(holder);
+                }
+            }
+
+            try
+            {
+                UpdateTestParameters(new Dec.Config.UnitTestParameters { });
+                new Dec.Parser().Finish();
+
+                WriteWith(recordFirst);
+                WriteWith(!recordFirst);
+            }
+            finally
+            {
+                Dec.Config.ConverterFactory = null;
+            }
+        }
     }
 }
