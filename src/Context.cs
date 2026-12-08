@@ -11,13 +11,13 @@ namespace Dec
     public struct Context
     {
         internal string filename;
-        internal System.Xml.Linq.XElement element;
+        internal System.Xml.Linq.XObject node;
         internal Path path;
 
-        internal Context(string filename = null, System.Xml.Linq.XElement element = null, Path path = null)
+        internal Context(string filename = null, System.Xml.Linq.XObject node = null, Path path = null)
         {
             this.filename = filename;
-            this.element = element;
+            this.node = node;
             this.path = path;
         }
 
@@ -55,9 +55,9 @@ namespace Dec
 
         public override string ToString()
         {
-            if (this.element != null)
+            if (this.node != null)
             {
-                return $"{filename}:{element.LineNumber()}";
+                return $"{filename}:{node.LineNumber()}";
             }
             else if (filename != null)
             {

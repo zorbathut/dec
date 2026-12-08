@@ -9,16 +9,29 @@ namespace Dec
 {
     internal static class UtilXml
     {
-        internal static int LineNumber(this XElement element)
+        internal static int LineNumber(this XObject node)
         {
-            if (element is IXmlLineInfo lineinfo)
-            {
-                return lineinfo.LineNumber;
-            }
-            else
+            if (!(node is IXmlLineInfo lineinfo))
             {
                 return 0;
             }
+
+            int line = lineinfo.LineNumber;
+
+            // A text node starts right after the previous tag, usually on the line before its first visible character; that character's line is the useful one.
+            if (node is XText text)
+            {
+                string value = text.Value;
+                for (int i = 0; i < value.Length && char.IsWhiteSpace(value[i]); ++i)
+                {
+                    if (value[i] == '\n')
+                    {
+                        ++line;
+                    }
+                }
+            }
+
+            return line;
         }
 
         // elementsScanned falls short of the child count only when the search stops at a duplicate.
