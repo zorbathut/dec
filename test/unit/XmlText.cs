@@ -69,6 +69,67 @@ namespace DecTest
             Assert.AreEqual(5, Result().rec.value);
         }
 
+        // Each placement puts its text in one of the {0}..{2} slots around two decs; line is where the text shows up.
+        private static readonly object[] StrayTextBetweenDecsCases =
+        {
+            new object[] { "own line", "", "\n>\n", "", 6 },
+            new object[] { "after tag", "", ">", "", 5 },
+            new object[] { "before first", "\n>\n", "", "", 3 },
+            new object[] { "after last", "", "", "\n>\n", 9 },
+            new object[] { "cdata", "", "\n<![CDATA[>]]>\n", "", 6 },
+            new object[] { "entity", "", "\n&gt;\n", "", 6 },
+        };
+
+        [Test]
+        public void StrayTextBetweenDecs([Values] ParserMode mode, [ValueSource(nameof(StrayTextBetweenDecsCases))] object[] placement)
+        {
+            UpdateTestParameters(new Dec.Config.UnitTestParameters { explicitTypes = new Type[] { typeof(TextDec) } });
+
+            var parser = new Dec.Parser();
+            parser.AddString(Dec.Parser.FileType.Xml, $@"
+<Decs>{placement[1]}
+<TextDec decName=""TestDec"">
+<hp>3</hp>
+</TextDec>{placement[2]}
+<TextDec decName=""OtherDec"">
+<hp>4</hp>
+</TextDec>{placement[3]}
+</Decs>");
+            int errors = 0;
+            ExpectErrors(() => parser.Finish(), err => { ++errors; return err.Contains($":{placement[4]}:"); });
+            Assert.AreEqual(1, errors);
+
+            DoParserTests(mode);
+
+            Assert.AreEqual(3, Result().hp);
+            Assert.AreEqual(4, Dec.Database<TextDec>.Get("OtherDec").hp);
+        }
+
+        [Test]
+        public void StrayTextBetweenDecs_SplitByComment([Values] ParserMode mode)
+        {
+            UpdateTestParameters(new Dec.Config.UnitTestParameters { explicitTypes = new Type[] { typeof(TextDec) } });
+
+            var parser = new Dec.Parser();
+            parser.AddString(Dec.Parser.FileType.Xml, @"
+<Decs>
+<TextDec decName=""TestDec"">
+<hp>3</hp>
+</TextDec>
+x <!-- a note -->
+y
+</Decs>");
+            var errors = new System.Collections.Generic.List<string>();
+            ExpectErrors(() => parser.Finish(), err => { errors.Add(err); return true; });
+            Assert.AreEqual(2, errors.Count);
+            Assert.IsTrue(errors[0].Contains(":6:"));
+            Assert.IsTrue(errors[1].Contains(":7:"));
+
+            DoParserTests(mode);
+
+            Assert.AreEqual(3, Result().hp);
+        }
+
         [Test]
         public void StrayTextInReflected([Values] ParserMode mode)
         {

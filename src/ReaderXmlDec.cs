@@ -45,8 +45,31 @@ namespace Dec
                     Dbg.Wrn($"{rootContext}: Found root element with name `{rootElement.Name.LocalName}` when it should be `Decs`");
                 }
 
-                foreach (var decElement in rootElement.Elements())
+                // Walks every node rather than Elements(): text between decs is legal XML, but nothing reads it, so a typo there would otherwise vanish.
+                for (var node = rootElement.FirstNode; node != null; node = node.NextNode)
                 {
+                    if (node is XText text)
+                    {
+                        if (!string.IsNullOrWhiteSpace(text.Value))
+                        {
+                            string shown = text.Value.Trim().Split('\n')[0].Trim();
+                            if (shown.Length > 40)
+                            {
+                                shown = shown.Substring(0, 40) + "...";
+                            }
+
+                            Dbg.Err($"{new Context(fileIdentifier, text)}: Found text `{shown}` between decs; it will be ignored");
+                        }
+
+                        continue;
+                    }
+
+                    if (!(node is XElement decElement))
+                    {
+                        // Comments and processing instructions.
+                        continue;
+                    }
+
                     var readerDec = new ReaderDec();
 
                     readerDec.context = new Context(fileIdentifier, decElement);

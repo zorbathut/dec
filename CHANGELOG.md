@@ -95,6 +95,7 @@ All notable changes to this project will be documented in this file.
 * Awkward error report interactions with Record(), indentation, and unknown fields.
 * Parse issues with arrays containing nothing but whitespace getting confused with base64 arrays.
 * Stray text was reported only in the first node.
+* Stray text between decs silently ignored.
 * Values split by an XML comment or CDATA section were read only up to the split; a byte array's base64 after a comment read as empty.
 * A carriage return written to XML came back as a line feed when read.
 * `Recorder.Checksum` crashed on an enum not backed by `int`.
