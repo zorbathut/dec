@@ -3,7 +3,7 @@ recorder_enumerator
 
 This provides a wide set of converters and other functionality to serialize and deserialize enumerators, both for built-in containers and Linq functions and for user-created enumerators.
 
-This entire system relies on deep reflection into classes and structures whose consistent behavior is not guaranteed by .NET. As of right now, it's supported only on .NET 6.0; it may partially work on other versions, and it should be possible to make it work on other versions, but there are definitely going to be issues right now. If you try using it, let me know!
+This entire system relies on deep reflection into classes and structures whose consistent behavior is not guaranteed by .NET. It's supported on .NET 6 through .NET 11, and tested on each of them. Setup reports an error on any other version, since each new .NET release tends to reshape the internals it depends on. If you try using it, let me know!
 
 ### Installation instructions
 
@@ -46,7 +46,7 @@ public Goblin CreateGoblin(Faction faction)
 
 ### Caveats
 
-* This is currently designed for .NET 7.0. Earlier versions will gradually break more things as changes happen. This is fixable on request.
+* This is designed for .NET 6 through .NET 11. Newer versions will likely break things until support is added. This is fixable on request.
 * This is not designed for Mono. Mono will probably be totally broken. This is fixable on request.
 * Porting records between different .NET runtimes will break catastrophically, without good recovery. Better recovery may be fixable on request; reducing breakage may be fixable on request; *preventing* breakage will probably not be completely solvable.
 * Modifying any member of a class containing RecordableEnumerable or RecordableClosures may break things catastrophically. I have basic ideas for how to improve this, though I may not have everything pinned down, and it will likely never be 100%; your code may have to recover from enumerables and closures getting silently changed to `null`.

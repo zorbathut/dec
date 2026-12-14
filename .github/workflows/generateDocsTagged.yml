@@ -16,7 +16,9 @@ jobs:
     - name: Setup dotnet
       uses: actions/setup-dotnet@v3
       with:
-        dotnet-version: '7.0.x'
+        dotnet-version: |
+          7.0.x
+          11.0.x
     - name: Setup environment
       run: dotnet restore
     - name: Setup tooling

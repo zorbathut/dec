@@ -27,22 +27,25 @@ namespace Dec.RecorderEnumerator
             ("System.Linq.OrderedEnumerable`1", "GetEnumerator"),
         };
 
+        private const int SupportedMajorMin = 6;
+        private const int SupportedMajorMax = 11;
+
         /// <summary>
         /// Sets up RecorderEnumerator by assigning the ConverterFactory and verifying the runtime version.
         /// </summary>
         /// <remarks>
         /// Call this once at application startup before using Recorder with enumerables.
-        /// Logs an error if not running on .NET 6.0 but continues anyway; good luck.
+        /// Reports an error, and leaves RecorderEnumerator uninstalled, if not running on a supported .NET version.
         /// </remarks>
         public static void Setup()
         {
-            if (Environment.Version.Major >= 6 && Environment.Version.Major <= 10)
+            if (Environment.Version.Major >= SupportedMajorMin && Environment.Version.Major <= SupportedMajorMax)
             {
                 global::Dec.Config.ConverterFactory = ConverterFactory;
             }
             else
             {
-                Dbg.Err($"RecorderEnumerator is only supported on .NET 6 through 10; currently running on .NET {Environment.Version.Major}.{Environment.Version.Minor}");
+                Dbg.Err($"RecorderEnumerator is only supported on .NET {SupportedMajorMin} through {SupportedMajorMax}; currently running on .NET {Environment.Version.Major}.{Environment.Version.Minor}");
             }
         }
 

@@ -8,15 +8,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        dotnet-version: ["3.1", "6.0", "7.0", "8.0", "9.0", "10.0"]
+        dotnet-version: ["3.1", "6.0", "7.0", "8.0", "9.0", "10.0", "11.0"]
     steps:
     - uses: actions/checkout@v3
 
-    # This is unnecessary for 6.0 and later, but is still needed for 3.1.
+    # The matrix version supplies the runtime the tests run on; 11.0 supplies an SDK new enough to restore every target framework, since restore covers all of them even when testing one.
     - name: Setup .NET SDK
       uses: actions/setup-dotnet@v3
       with:
-        dotnet-version: ${{ matrix.dotnet-version }}.x
+        dotnet-version: |
+          ${{ matrix.dotnet-version }}.x
+          11.0.x
 
     # I used to have a separate build step here
     # it's hard to implement now because not every package type supports every framework
@@ -49,7 +51,9 @@ jobs:
     - name: Setup .NET SDK
       uses: actions/setup-dotnet@v3
       with:
-        dotnet-version: 7.0.x
+        dotnet-version: |
+          7.0.x
+          11.0.x
     - name: Setup tooling
       run: dotnet tool install -g coveralls.net --version 4.0.1
     - name: Setup environment
@@ -72,7 +76,9 @@ jobs:
     - name: Setup 7.0
       uses: actions/setup-dotnet@v3
       with:
-        dotnet-version: 7.0.x
+        dotnet-version: |
+          7.0.x
+          11.0.x
     - name: Setup environment
       run: dotnet restore
     - name: Setup tooling

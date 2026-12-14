@@ -235,7 +235,7 @@ Dec is a C# library for declaring game asset types in XML. It includes:
 - Reflection-based design to minimize boilerplate
 - A serialization system for savegames
 - Support for circular references and complex object graphs
-- Multi-target support (.NET Core 2.1, 3.1, .NET 6.0, 7.0, 8.0, 9.0)
+- Multi-target support (library: netstandard2.1, .NET 6.0 through 11.0; tests: also .NET Core 3.1)
 
 ## Key Commands
 
