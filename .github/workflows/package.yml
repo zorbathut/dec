@@ -30,7 +30,7 @@ jobs:
     - name: Generate changelog snippet
       run: python util/changelog_extract.py > CHANGELOG.snippet.md
     - name: Final test
-      run: dotnet test -f 6.0
+      run: dotnet test -f net6.0
     - name: Create release
       id: create_release
       uses: actions/create-release@v1
