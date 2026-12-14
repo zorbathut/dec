@@ -10,7 +10,7 @@ This entire system relies on deep reflection into classes and structures whose c
 Add the source code to your project, and initialize it before using Record:
 
 ```cs
-Dec.Config.ConverterFactory = Dec.RecorderEnumerator.Config.ConverterFactory;
+Dec.RecorderEnumerator.Config.Setup();
 ```
 
 (Have you noticed these instructions are more lackluster than the ones for Dec? If these instructions are not enough for you, *you should not be using this package*.)
