@@ -22,11 +22,12 @@ namespace Dec.RecorderEnumerator
         private Type localType;
         private MethodInfo localReturnDefault;
 
-        // Internal Delegate fields for in-place modification
-        private static readonly FieldInfo delegateTargetField = typeof(Delegate).GetField("_target", BindingFlags.NonPublic | BindingFlags.Instance);
-        private static readonly FieldInfo delegateMethodPtrField = typeof(Delegate).GetField("_methodPtr", BindingFlags.NonPublic | BindingFlags.Instance);
-        private static readonly FieldInfo delegateMethodPtrAuxField = typeof(Delegate).GetField("_methodPtrAux", BindingFlags.NonPublic | BindingFlags.Instance);
-        private static readonly FieldInfo delegateMethodBaseField = typeof(Delegate).GetField("_methodBase", BindingFlags.NonPublic | BindingFlags.Instance);
+        // Every internal field of Delegate and MulticastDelegate, for in-place modification. Taken wholesale rather than by name because .NET reshapes them between versions (.NET 11 replaced _methodBase and MulticastDelegate's fields with _helperObject and _extraData); copying them all carries over every piece of a delegate's state on any of them.
+        private static readonly FieldInfo[] DelegateFields = new[] { typeof(Delegate), typeof(MulticastDelegate) }
+            .SelectMany(t => t.GetFields(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly))
+            .OrderBy(f => f.DeclaringType == typeof(Delegate) ? 0 : 1)
+            .ThenBy(f => f.Name, StringComparer.Ordinal)
+            .ToArray();
 
         private static MethodInfo[] ReturnDefaultLookup = typeof(System_Delegate_Converter)
             .GetMethods(BindingFlags.NonPublic | BindingFlags.Static)
@@ -112,10 +113,10 @@ namespace Dec.RecorderEnumerator
             // while updating its behavior to point to the correct method and target.
             var correctDelegate = method.CreateDelegate(localType, target);
 
-            delegateTargetField.SetValue(input, delegateTargetField.GetValue(correctDelegate));
-            delegateMethodPtrField.SetValue(input, delegateMethodPtrField.GetValue(correctDelegate));
-            delegateMethodPtrAuxField.SetValue(input, delegateMethodPtrAuxField.GetValue(correctDelegate));
-            delegateMethodBaseField.SetValue(input, delegateMethodBaseField.GetValue(correctDelegate));
+            foreach (var field in DelegateFields)
+            {
+                field.SetValue(input, field.GetValue(correctDelegate));
+            }
         }
     }
 }
