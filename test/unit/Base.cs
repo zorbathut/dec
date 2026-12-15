@@ -502,7 +502,7 @@ namespace DecTest
 
         public System.Reflection.Assembly GetDecAssembly()
         {
-            return AppDomain.CurrentDomain.GetAssemblies().Single(asm => asm.ManifestModule.Name == "dec.dll");
+            return typeof(Dec.Dec).Assembly;
         }
 
         // Everything after here is designed for the Recorder tests, where we run tests in a variety of ways to test serialization.
