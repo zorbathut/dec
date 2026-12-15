@@ -77,6 +77,12 @@ namespace Dec.RecorderEnumerator
         internal static Type RelevantType = Util.GetLinqIteratorType("WhereListIterator`1", "ListWhereIterator`1");
     }
 
+    public static class SystemLinqEnumerable_WhereSizeOptIList_Converter
+    {
+        // A size-optimized System.Linq (browser WebAssembly's, under the System.Linq.Enumerable.IsSizeOptimized switch) uses this for lists and arrays in place of the List and Array iterators. Its fields have IEnumerableWhereIterator's names and kinds (a reference source and enumerator), so it shares SystemLinqEnumerable_WhereEnumerable_Converter.
+        internal static Type RelevantType = Util.GetLinqIteratorType("SizeOptIListWhereIterator`1");
+    }
+
     public class SystemLinqEnumerable_WhereList_Converter<Iterator, T> : ConverterFactoryDynamic
     {
         internal FieldInfo field_Source = typeof(Iterator).GetField("_source", BindingFlags.NonPublic | BindingFlags.Instance);

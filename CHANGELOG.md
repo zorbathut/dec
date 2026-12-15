@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file.
 ### Added
 * Official net11.0 support, including a native net11.0 build.
 * recorder_enumerator: net11.0 support.
+* recorder_enumerator: LINQ iterators from WebAssembly's size-optimized System.Linq.
 * Modding: New extra with mod manifests, dependency resolution, automatic load order, mod assembly loading, and mods replacing the game's files with their own copies.
 * `Config.TypeCachesClear()`, making Dec pick up converters and types from assemblies loaded after it last looked, such as plugins.
 * `[Dec.Setup]`, `[Dec.SetupAfter]`, and `[Dec.SetupBefore]` attributes, enabling an attribute-driven setup graph that generalizes ConfigErrors/PostLoad.

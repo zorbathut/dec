@@ -95,6 +95,11 @@ namespace Dec.RecorderEnumerator
                     return (Converter)Activator.CreateInstance(typeof(SystemLinqEnumerable_WhereList_Converter<,>).MakeGenericType(type, type.GenericTypeArguments[0]));
                 }
 
+                if (genericTypeDefinition == SystemLinqEnumerable_WhereSizeOptIList_Converter.RelevantType)
+                {
+                    return (Converter)Activator.CreateInstance(typeof(SystemLinqEnumerable_WhereEnumerable_Converter<,>).MakeGenericType(type, type.GenericTypeArguments[0]));
+                }
+
                 if (genericTypeDefinition == SystemLinqEnumerable_WhereSelectIterator_Converter.RelevantType)
                 {
                     return (Converter)Activator.CreateInstance(typeof(SystemLinqEnumerable_WhereSelectIterator_Converter<,>).MakeGenericType(type, type.GenericTypeArguments[0]));
@@ -125,6 +130,11 @@ namespace Dec.RecorderEnumerator
                 if (genericTypeDefinition == SystemLinqEnumerable_SelectList_Converter.RelevantType)
                 {
                     return (Converter)Activator.CreateInstance(typeof(SystemLinqEnumerable_SelectList_Converter<,>).MakeGenericType(type, type.GenericTypeArguments[1]));
+                }
+
+                if (genericTypeDefinition == SystemLinqEnumerable_SelectSizeOptIList_Converter.RelevantType)
+                {
+                    return (Converter)Activator.CreateInstance(typeof(SystemLinqEnumerable_SelectSizeOptIList_Converter<,>).MakeGenericType(type, type.GenericTypeArguments[1]));
                 }
 
                 if (genericTypeDefinition == SystemLinqEnumerable_SelectRange_Converter.RelevantType)

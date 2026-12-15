@@ -77,6 +77,43 @@ namespace Dec.RecorderEnumerator
         internal static Type RelevantType = Util.GetLinqIteratorType("SelectListIterator`2", "ListSelectIterator`2");
     }
 
+    public static class SystemLinqEnumerable_SelectSizeOptIList_Converter
+    {
+        // A size-optimized System.Linq (browser WebAssembly's, under the System.Linq.Enumerable.IsSizeOptimized switch) uses this for lists and arrays in place of the List and Array iterators.
+        internal static Type RelevantType = Util.GetLinqIteratorType("SizeOptIListSelectIterator`2");
+    }
+
+    public class SystemLinqEnumerable_SelectSizeOptIList_Converter<Iterator, T> : ConverterFactoryDynamic
+    {
+        // Its source and selector are primary-constructor parameters, which the compiler stores under these names.
+        internal FieldInfo field_Source = typeof(Iterator).GetField("<_source>P", BindingFlags.NonPublic | BindingFlags.Instance);
+        internal FieldInfo field_Selector = typeof(Iterator).GetField("<_selector>P", BindingFlags.NonPublic | BindingFlags.Instance);
+        internal FieldInfo field_Enumerator = typeof(Iterator).GetField("_enumerator", BindingFlags.NonPublic | BindingFlags.Instance);
+        internal FieldInfo field_State = typeof(Iterator).GetField("_state", BindingFlags.NonPublic | BindingFlags.Instance);
+        internal FieldInfo field_Current = typeof(Iterator).GetField("_current", BindingFlags.NonPublic | BindingFlags.Instance);
+
+        public override void Write(object input, Recorder recorder)
+        {
+            recorder.Shared().RecordPrivate(input, field_Source, "source");
+            recorder.RecordPrivate(input, field_Selector, "selector");
+            // The enumerator is a reference, and is the source itself when the source is another LINQ iterator.
+            recorder.Shared().RecordPrivate(input, field_Enumerator, "enumerator");
+            recorder.RecordPrivate(input, field_State, "state");
+            recorder.SharedIfPossible<T>().RecordPrivate(input, field_Current, "current");
+        }
+
+        public override object Create(Recorder recorder)
+        {
+            return Activator.CreateInstance(typeof(Iterator), new object[] { null, null });
+        }
+
+        public override void Read(ref object input, Recorder recorder)
+        {
+            // it's the same code, we only need this for the funky Create
+            Write(input, recorder);
+        }
+    }
+
     public class SystemLinqEnumerable_SelectList_Converter<Iterator, T> : ConverterFactoryDynamic
     {
         internal FieldInfo field_Source = typeof(Iterator).GetField("_source", BindingFlags.NonPublic | BindingFlags.Instance);
