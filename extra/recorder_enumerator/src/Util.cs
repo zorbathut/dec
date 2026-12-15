@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
@@ -9,23 +10,37 @@ namespace Dec.RecorderEnumerator
     {
         internal static void RecordPrivate(this Recorder recorder, object obj, FieldInfo field, string name)
         {
-            RecordBasePrivateInternalMethod.MakeGenericMethod(field.FieldType).Invoke(null, new object[] { recorder, obj, field, name, false });
+            BaseRecorders.GetOrAdd(field.FieldType, BaseRecorderCreate)(recorder, obj, field, name, false);
         }
 
         internal static void RecordPrivate(this Recorder.Parameters recorder, object obj, FieldInfo field, string name)
         {
-            RecordParamPrivateInternalMethod.MakeGenericMethod(field.FieldType).Invoke(null, new object[] { recorder, obj, field, name, false });
+            ParamRecorders.GetOrAdd(field.FieldType, ParamRecorderCreate)(recorder, obj, field, name, false);
         }
 
         // For ConverterRecord bodies, which Reflection.SetByPath enters: it writes through the ref while reporting itself as a writer, so these store the field back after a write as well as after a read.
         internal static void RecordPrivateSettable(this Recorder recorder, object obj, FieldInfo field, string name)
         {
-            RecordBasePrivateInternalMethod.MakeGenericMethod(field.FieldType).Invoke(null, new object[] { recorder, obj, field, name, true });
+            BaseRecorders.GetOrAdd(field.FieldType, BaseRecorderCreate)(recorder, obj, field, name, true);
         }
 
         internal static void RecordPrivateSettable(this Recorder.Parameters recorder, object obj, FieldInfo field, string name)
         {
-            RecordParamPrivateInternalMethod.MakeGenericMethod(field.FieldType).Invoke(null, new object[] { recorder, obj, field, name, true });
+            ParamRecorders.GetOrAdd(field.FieldType, ParamRecorderCreate)(recorder, obj, field, name, true);
+        }
+
+        // Delegates rather than MethodInfo.Invoke, per field type: Invoke catches and rewraps whatever the recording throws, and a catch handler runs before the stack unwinds, so a stack-exhaustion abort from deep inside nested records would exhaust the stack again on its way out. Like Invoke, closing over a generic method needs no runtime code generation.
+        private static readonly ConcurrentDictionary<Type, Action<Recorder, object, FieldInfo, string, bool>> BaseRecorders = new ConcurrentDictionary<Type, Action<Recorder, object, FieldInfo, string, bool>>();
+        private static readonly ConcurrentDictionary<Type, Action<Recorder.Parameters, object, FieldInfo, string, bool>> ParamRecorders = new ConcurrentDictionary<Type, Action<Recorder.Parameters, object, FieldInfo, string, bool>>();
+
+        private static Action<Recorder, object, FieldInfo, string, bool> BaseRecorderCreate(Type fieldType)
+        {
+            return (Action<Recorder, object, FieldInfo, string, bool>)Delegate.CreateDelegate(typeof(Action<Recorder, object, FieldInfo, string, bool>), RecordBasePrivateInternalMethod.MakeGenericMethod(fieldType));
+        }
+
+        private static Action<Recorder.Parameters, object, FieldInfo, string, bool> ParamRecorderCreate(Type fieldType)
+        {
+            return (Action<Recorder.Parameters, object, FieldInfo, string, bool>)Delegate.CreateDelegate(typeof(Action<Recorder.Parameters, object, FieldInfo, string, bool>), RecordParamPrivateInternalMethod.MakeGenericMethod(fieldType));
         }
 
         private static MethodInfo RecordParamPrivateInternalMethod = typeof(Util).GetMethod(nameof(RecordParamPrivateInternal), BindingFlags.NonPublic | BindingFlags.Static);
