@@ -222,9 +222,18 @@ namespace DecTest
             Assert.AreEqual(80, Dec.Database<IntDec>.Get("TestDec2").value);
         }
 
+        // The dot-ignore tests prove these files are skipped; without them on disk they'd pass without proving anything.
+        private static void AssertDotIgnoreFixturesExist()
+        {
+            Assert.IsTrue(System.IO.File.Exists("data/Parser.LoadDirectoryDotIgnore/.UserSettings.xml"));
+            Assert.IsTrue(System.IO.File.Exists("data/Parser.LoadDirectoryDotIgnore/.EnvironmentOptions/SomeXml.xml"));
+        }
+
         [Test]
         public void LoadDirectoryDotIgnore([Values] ParserMode mode)
         {
+            AssertDotIgnoreFixturesExist();
+
             UpdateTestParameters(new Dec.Config.UnitTestParameters { explicitTypes = new Type[] { typeof(IntDec) } });
 
             var parser = new Dec.Parser();
@@ -240,6 +249,8 @@ namespace DecTest
         [Test]
         public void LoadDirectoryDotIgnore1Dot([Values] ParserMode mode)
         {
+            AssertDotIgnoreFixturesExist();
+
             UpdateTestParameters(new Dec.Config.UnitTestParameters { explicitTypes = new Type[] { typeof(IntDec) } });
 
             var parser = new Dec.Parser();
@@ -255,6 +266,8 @@ namespace DecTest
         [Test]
         public void LoadDirectoryDotIgnore2Dot([Values] ParserMode mode)
         {
+            AssertDotIgnoreFixturesExist();
+
             UpdateTestParameters(new Dec.Config.UnitTestParameters { explicitTypes = new Type[] { typeof(IntDec) } });
 
             var parser = new Dec.Parser();
