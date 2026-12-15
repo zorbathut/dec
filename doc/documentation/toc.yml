@@ -24,5 +24,7 @@
   href: nonserialized.md
 - name: Security
   href: security.md
+- name: WebAssembly
+  href: webassembly.md
 - name: Justifications
   href: justifications.md

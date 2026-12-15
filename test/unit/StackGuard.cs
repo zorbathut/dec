@@ -139,9 +139,17 @@ namespace DecTest
             }
         }
 
-        // Runs the action on a thread with a stack small enough that Depth exhausts it. Failures on that thread come back to the test thread.
+        // Runs the action where Depth exhausts the stack: on a thread with a small stack where threads exist, otherwise inline, which only the wasm cells lack and whose stacks are small already. Failures on that thread come back to the test thread.
         private static void RunOnSmallStack(Action action)
         {
+            DecUtilLib.Capabilities.Require(DecUtilLib.Capability.GuardReliable);
+
+            if (!DecUtilLib.Capabilities.Present(DecUtilLib.Capability.Threads))
+            {
+                action();
+                return;
+            }
+
             Exception failure = null;
             var culture = Thread.CurrentThread.CurrentCulture;
             var thread = new Thread(() =>
@@ -467,12 +475,8 @@ namespace DecTest
         [Test]
         public void CatchAllSites_LetTheGuardThrough()
         {
-            var srcDir = new DirectoryInfo(Environment.CurrentDirectory);
-            while (srcDir != null && !File.Exists(System.IO.Path.Combine(srcDir.FullName, "src", "dec.csproj")))
-            {
-                srcDir = srcDir.Parent;
-            }
-            Assert.IsNotNull(srcDir, "couldn't find Dec's source tree above the working directory");
+            DecUtilLib.Capabilities.Require(DecUtilLib.Capability.SourceTree);
+            var srcDir = new DirectoryInfo(DecUtilLib.Capabilities.RepoRoot);
 
             var catchAll = new Regex(@"\bcatch\s*(\(\s*(System\.)?Exception(\s+\w+)?\s*\)|$|(?=\{))(?<rest>.*)$");
             var files = Directory.GetFiles(System.IO.Path.Combine(srcDir.FullName, "src"), "*.cs", SearchOption.AllDirectories).Where(file => !file.Contains($"{System.IO.Path.DirectorySeparatorChar}obj{System.IO.Path.DirectorySeparatorChar}") && !file.Contains($"{System.IO.Path.DirectorySeparatorChar}bin{System.IO.Path.DirectorySeparatorChar}")).OrderBy(file => file, StringComparer.Ordinal);

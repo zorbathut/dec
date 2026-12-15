@@ -1,0 +1,45 @@
+<Project>
+  <!-- One WebAssembly test cell: DecWasmVariant picks the runtime and how it runs managed code, DecWasmSuite picks the test assembly. Everything that differs between cells derives from these two here, imported ahead of the SDK so the cell's own obj/ and bin/ can still be set: cells sharing incremental state reused each other's fingerprinted or AOT output. See test/wasm/README.md. -->
+  <PropertyGroup>
+    <DecWasmVariant Condition="'$(DecWasmVariant)' == ''">mono-interp</DecWasmVariant>
+    <DecWasmSuite Condition="'$(DecWasmSuite)' == ''">unit</DecWasmSuite>
+    <BaseIntermediateOutputPath>obj/$(DecWasmVariant)-$(DecWasmSuite)/</BaseIntermediateOutputPath>
+    <BaseOutputPath>bin/$(DecWasmVariant)-$(DecWasmSuite)/</BaseOutputPath>
+  </PropertyGroup>
+
+  <!-- Every cell publishes trimmed, as a wasm release publish is by default and as the SDK requires for AOT. Partial trimming trims just the assemblies marked trimmable, the framework (and NUnit, which the host roots); what Dec reflects over in it is kept by Dec's own descriptor, src/ILLink.Descriptors.xml. The trim analyses are off: they flag reflection in assemblies partial trimming never trims. -->
+  <PropertyGroup>
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>partial</TrimMode>
+    <EnableTrimAnalyzer>false</EnableTrimAnalyzer>
+    <SuppressTrimAnalysisWarnings>true</SuppressTrimAnalysisWarnings>
+  </PropertyGroup>
+
+  <!-- DecWasmMissingCapabilities: what the cell's runtime lacks, by DecUtilLib.Capability name. Tests that need one are skipped there, and fail if one is missing without being listed or listed while present. -->
+  <PropertyGroup Condition="'$(DecWasmVariant)' == 'mono-interp'">
+    <UseMonoRuntime>true</UseMonoRuntime>
+    <DecWasmMissingCapabilities>RuntimeCompile,Threads,SourceTree,DeepStack</DecWasmMissingCapabilities>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(DecWasmVariant)' == 'mono-aot' or '$(DecWasmVariant)' == 'mono-aot-threads'">
+    <UseMonoRuntime>true</UseMonoRuntime>
+    <RunAOTCompilation>true</RunAOTCompilation>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(DecWasmVariant)' == 'mono-aot'">
+    <DecWasmMissingCapabilities>RuntimeCompile,Threads,SourceTree,GuardReliable,PreciseGc</DecWasmMissingCapabilities>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(DecWasmVariant)' == 'mono-aot-threads'">
+    <WasmEnableThreads>true</WasmEnableThreads>
+    <DecWasmMissingCapabilities>RuntimeCompile,SourceTree,GuardReliable,PreciseGc</DecWasmMissingCapabilities>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(DecWasmVariant)' == 'coreclr-interp'">
+    <!-- .NET 11's CoreCLR on wasm: interpreter only, no AOT, no threads. -->
+    <UseMonoRuntime>false</UseMonoRuntime>
+    <DecWasmMissingCapabilities>RuntimeCompile,Threads,SourceTree,DeepStack,GuardReliable</DecWasmMissingCapabilities>
+  </PropertyGroup>
+
+  <Target Name="DecWasmCheckCell" BeforeTargets="AssignTargetPaths" Condition="'$(DesignTimeBuild)' != 'true'">
+    <Error Condition="'$(DecWasmMissingCapabilities)' == ''" Text="Unknown DecWasmVariant '$(DecWasmVariant)'; expected mono-interp, mono-aot, mono-aot-threads or coreclr-interp." />
+    <Error Condition="'$(DecWasmSuite)' != 'unit' and '$(DecWasmSuite)' != 'recorder_enumerator'" Text="Unknown DecWasmSuite '$(DecWasmSuite)'; expected unit or recorder_enumerator." />
+    <Error Condition="'$(RunAOTCompilation)' == 'true' and '$(Configuration)' != 'Release'" Text="AOT cells build only in Release; publish with -c Release." />
+  </Target>
+</Project>

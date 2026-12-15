@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Runtime.Loader;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -16,6 +17,14 @@ namespace DecUtilLib
 
         public static Assembly Compile(string src, Assembly[] assemblies)
         {
+            Capabilities.Require(Capability.RuntimeCompile);
+            return CompileWithRoslyn(src, assemblies);
+        }
+
+        // Kept out of Compile so a runtime without Roslyn's assemblies (the interpreted wasm cells leave them out) gets as far as the capability check; compiling a method that names Roslyn's types loads them.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static Assembly CompileWithRoslyn(string src, Assembly[] assemblies)
+        {
             var compilation = Build(src, assemblies, Path.GetRandomFileName() + ".DynComp.dll");
 
             var ms = new MemoryStream();
@@ -29,6 +38,14 @@ namespace DecUtilLib
 
         // Writes the assembly to disk without loading it.
         public static void CompileToFile(string src, Assembly[] assemblies, string assemblyName, string path)
+        {
+            Capabilities.Require(Capability.RuntimeCompile);
+            CompileToFileWithRoslyn(src, assemblies, assemblyName, path);
+        }
+
+        // See CompileWithRoslyn.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void CompileToFileWithRoslyn(string src, Assembly[] assemblies, string assemblyName, string path)
         {
             var compilation = Build(src, assemblies, assemblyName);
 

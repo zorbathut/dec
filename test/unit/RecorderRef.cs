@@ -219,6 +219,9 @@ namespace DecTest
         [Test]
         public void DepthUnsharedWarning([ValuesExcept(RecorderMode.Validation, RecorderMode.Checksum)] RecorderMode mode)
         {
+            // Deeper than a wasm interpreter's stack; there the stack guard refuses it instead, which the StackGuard tests cover.
+            DecUtilLib.Capabilities.Require(DecUtilLib.Capability.DeepStack);
+
             // This test is all about yelling at you if your stack depth gets too high
 
             // We're actually really close to hitting stack overflow here, so we run it with 130 so we can still read it.
@@ -275,6 +278,9 @@ namespace DecTest
         [Test]
         public void DepthTrueUnshared([ValuesExcept(RecorderMode.Validation, RecorderMode.Checksum)] RecorderMode mode)
         {
+            // Deeper than a wasm interpreter's stack; there the stack guard refuses it instead, which the StackGuard tests cover.
+            DecUtilLib.Capabilities.Require(DecUtilLib.Capability.DeepStack);
+
             const int maxDepth = 80;
             OptionalChain[] chains = new OptionalChain[maxDepth];
 

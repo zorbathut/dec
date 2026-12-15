@@ -13,6 +13,9 @@ namespace DecTest
         [Test, TestCaseSource(nameof(GenerateValidationParser))]
         public void Validation(string id, [Values] ParserMode mode)
         {
+            // Ahead of reading the harness, whose decompression a wasm build may leave out along with the compiler.
+            DecUtilLib.Capabilities.Require(DecUtilLib.Capability.RuntimeCompile);
+
             string directory = System.IO.Path.Combine("data", "golden", "parser", id);
 
             Assembly assembly;

@@ -41,6 +41,37 @@ jobs:
         name: coverage-${{ matrix.dotnet-version }}
         path: test/*/TestResults
 
+  # Dec's suites on WebAssembly, one cell per runtime variant (test/wasm/README.md). No coverage: the cells run in-process with NUnit's engine, not under coverlet.
+  wasm:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: ["mono-interp", "mono-aot", "mono-aot-threads", "coreclr-interp"]
+    steps:
+    - uses: actions/checkout@v3
+
+    - name: Setup .NET SDK
+      uses: actions/setup-dotnet@v3
+      with:
+        dotnet-version: 11.0.x
+
+    - name: Install the wasm workload
+      run: dotnet workload install wasm-tools
+
+    # .NET 11 links wasm with exnref exceptions, which need Node 24's V8.
+    - name: Setup Node
+      uses: actions/setup-node@v4
+      with:
+        node-version: 24
+
+    # The threaded cell runs in the runner's preinstalled Chrome.
+    - name: Test
+      run: |
+        export DEC_CHROME=$(which google-chrome)
+        python3 util/wasm/run.py ${{ matrix.variant }}
+
   submit_coverage:
     needs: build_and_test
     runs-on: ubuntu-22.04

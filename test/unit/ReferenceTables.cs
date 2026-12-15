@@ -232,6 +232,8 @@ namespace DecTest
         [Test]
         public void TablesReleaseObjects([Values(Operation.Clone, Operation.Checksum)] Operation operation, [Values] bool afterLarge)
         {
+            DecUtilLib.Capabilities.Require(DecUtilLib.Capability.PreciseGc);
+
             // Dropping the spare gives the call fresh tables, which it clears with Clear(); after a large call, a small one removes its entries one at a time instead.
             Dec.ReferenceTables.Take();
             if (afterLarge)

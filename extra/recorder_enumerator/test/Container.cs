@@ -80,6 +80,8 @@ namespace RecorderEnumeratorTest
         [Test]
         public void ListEnumeratorInStateMachineConcurrent()
         {
+            DecUtilLib.Capabilities.Require(DecUtilLib.Capability.Threads);
+
             // Pre-initialize serialization so the concurrent test only races on ConverterFor, not on Initialize()
             Dec.Recorder.Checksum(42);
 

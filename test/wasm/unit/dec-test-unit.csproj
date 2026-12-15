@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- test/unit's sources built as a plain library for the WebAssembly host (test/wasm/host): the same assembly name, so Dec's InternalsVisibleTo and the tests that look for their own assembly by name hold, without the desktop project's test SDK, which can't run in wasm. -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <AssemblyName>dec-test-unit</AssemblyName>
+    <RootNamespace>DecTest</RootNamespace>
+    <NoWarn>CS0649</NoWarn>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <!-- As the desktop test project compiles in its default (Debug) run: some tests pin output that names compiler-generated fields, whose numbering changes under optimization. -->
+    <Optimize>false</Optimize>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../../unit/**/*.cs" Exclude="../../unit/obj/**;../../unit/bin/**;../../unit/TestResults/**;../../unit/data/**" Link="unit/%(RecursiveDir)%(Filename)%(Extension)" />
+    <!-- The data directory, which the host extracts into wasm's in-memory filesystem; the name carries the path below data/. All of it, compressed golden files included: Golden discovers its cases from the directories, and without them they'd vanish from the run instead of being skipped. -->
+    <EmbeddedResource Include="../../unit/data/**/*" LogicalName="testdata:data/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="NUnit" Version="3.14.0" />
+    <ProjectReference Include="../../../src/dec.csproj" />
+    <ProjectReference Include="../../../util/decutillib/decutillib.csproj" />
+  </ItemGroup>
+</Project>

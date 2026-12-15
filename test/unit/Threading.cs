@@ -10,6 +10,12 @@ namespace DecTest
     [TestFixture]
     public class Threading : Base
     {
+        [SetUp]
+        public void RequireThreads()
+        {
+            DecUtilLib.Capabilities.Require(DecUtilLib.Capability.Threads);
+        }
+
         // A plain class with no IRecordable - requires a converter to serialize.
         public class ConverterTargetType
         {

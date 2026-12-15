@@ -1,0 +1,57 @@
+<Project>
+  <!-- The WebAssembly test host: one cell's test assembly (DecWasmSuite) run in-process on one wasm runtime (DecWasmVariant), both set in ../Variant.props, which must come ahead of the SDK. util/wasm/run.py publishes and runs it. See test/wasm/README.md. -->
+  <Import Project="../Variant.props" />
+  <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk.WebAssembly" />
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <AssemblyName>dec-test-wasm</AssemblyName>
+    <!-- Every cell's obj/ and bin/, not just this one's, which is all the SDK leaves out; another cell's generated sources would compile in. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);obj/**;bin/**</DefaultItemExcludes>
+    <Nullable>disable</Nullable>
+    <OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>
+    <!-- Brotli adds about a minute to an AOT publish, for files only a local server reads. -->
+    <CompressionEnabled>false</CompressionEnabled>
+    <!-- The suite deliberately runs under he-IL and hu-HU, which the default sharded ICU leaves without data. -->
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <BlazorWebAssemblyLoadAllGlobalizationData>true</BlazorWebAssemblyLoadAllGlobalizationData>
+    <!-- A trimmed build swaps framework exception messages for resource keys, and test failures quote them. -->
+    <UseSystemResourceKeys>false</UseSystemResourceKeys>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Fingerprint main.js, which index.html names by pattern; main.mjs is Node's entry and is run by name. -->
+    <StaticWebAssetFingerprintPattern Include="JS" Pattern="*.js" Expression="#[.{fingerprint}]!" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../unit/dec-test-unit.csproj" Condition="'$(DecWasmSuite)' == 'unit'" />
+    <ProjectReference Include="../recorder_enumerator/recorder_enumerator-test.csproj" Condition="'$(DecWasmSuite)' == 'recorder_enumerator'" />
+    <PackageReference Include="NUnit" Version="3.14.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AssemblyMetadata Include="DecTestMissingCapabilities" Value="$(DecWasmMissingCapabilities)" />
+    <AssemblyMetadata Include="DecTestSuite" Value="dec-test-unit" Condition="'$(DecWasmSuite)' == 'unit'" />
+    <AssemblyMetadata Include="DecTestSuite" Value="recorder_enumerator-test" Condition="'$(DecWasmSuite)' == 'recorder_enumerator'" />
+    <AssemblyMetadata Include="DecTestVariant" Value="$(DecWasmVariant)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- NUnit reaches fixtures only by reflection, so trimming one away would silently shrink the suite; and NUnit itself, which marks itself trimmable, finds its own pieces by reflection too. -->
+    <TrimmerRootAssembly Include="dec-test-unit" />
+    <TrimmerRootAssembly Include="nunit.framework" />
+    <TrimmerRootAssembly Include="dec-test-wasm" />
+    <TrimmerRootAssembly Include="recorder_enumerator-test" Condition="'$(DecWasmSuite)' == 'recorder_enumerator'" />
+  </ItemGroup>
+
+  <!-- Roslyn and ZstdNet, which decutillib uses for runtime compilation and golden-file decompression, are reached only by tests that need RuntimeCompile, which no cell has. The interpreted cells leave them out: the bundle then holds only what Dec and the tests use, so what partial trimming strips from the framework shows up there (Roslyn's own references had hidden a trimmed member Dec needs), and CoreCLR's wasm build otherwise relinks natively for their P/Invokes and fails on one of their signatures (WASM0067). The AOT cells keep them: Mono's AOT runtime can't run any of decutillib once Roslyn's types are missing. They arrive through decutillib's project reference, which ExcludeAssets here doesn't reach, so their resolved runtime files are removed instead. -->
+  <Target Name="DecWasmDropTestTooling" AfterTargets="ResolvePackageAssets" Condition="'$(RunAOTCompilation)' != 'true'">
+    <ItemGroup>
+      <RuntimeCopyLocalItems Remove="@(RuntimeCopyLocalItems)" Condition="'%(RuntimeCopyLocalItems.NuGetPackageId)' == 'Microsoft.CodeAnalysis.Common' or '%(RuntimeCopyLocalItems.NuGetPackageId)' == 'Microsoft.CodeAnalysis.CSharp' or '%(RuntimeCopyLocalItems.NuGetPackageId)' == 'ZstdNet'" />
+      <NativeCopyLocalItems Remove="@(NativeCopyLocalItems)" Condition="'%(NativeCopyLocalItems.NuGetPackageId)' == 'ZstdNet'" />
+    </ItemGroup>
+  </Target>
+
+  <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk.WebAssembly" />
+</Project>

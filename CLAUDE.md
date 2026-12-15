@@ -353,6 +353,7 @@ Write tests against the *seam* you actually want to defend — pure functions, d
 - `/test/unit/`: NUnit-based unit tests
 - `/test/integration/`: Integration tests
 - `/test/integration_unified/`: Additional integration tests
+- `/test/wasm/`: the WebAssembly cells, run by `util/wasm/run.py`; see its README. A test needing something a wasm runtime lacks (runtime compilation, threads, a deep stack) calls `DecUtilLib.Capabilities.Require` rather than checking the platform or ignoring itself, so each cell's skips are declared and a misdetection fails instead of skipping.
 - Test naming convention: `dec-test-{type}.csproj`
 - Uses NUnit 3.14.0 with Coverlet for code coverage
 

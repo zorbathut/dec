@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- extra/recorder_enumerator/test's sources built as a plain library for the WebAssembly host (test/wasm/host), referencing test/unit's wasm build as the desktop project references test/unit. -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <AssemblyName>recorder_enumerator-test</AssemblyName>
+    <RootNamespace>RecorderEnumeratorTest</RootNamespace>
+    <NoWarn>CS0649</NoWarn>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <!-- As the desktop test project compiles in its default (Debug) run: some tests pin output that names compiler-generated fields, whose numbering changes under optimization. -->
+    <Optimize>false</Optimize>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="../../../extra/recorder_enumerator/test/**/*.cs" Exclude="../../../extra/recorder_enumerator/test/obj/**;../../../extra/recorder_enumerator/test/bin/**;../../../extra/recorder_enumerator/test/data/**" Link="recorder_enumerator/%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../../extra/recorder_enumerator/test/data/**/*" LogicalName="testdata:data/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="NUnit" Version="3.14.0" />
+    <ProjectReference Include="../../../extra/recorder_enumerator/src/recorder_enumerator.csproj" />
+    <ProjectReference Include="../unit/dec-test-unit.csproj" />
+  </ItemGroup>
+</Project>

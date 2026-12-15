@@ -17,3 +17,6 @@ lcov.*.info
 
 # Benchmarking
 /benchmark-results
+
+# Tools util/wasm/run.py downloads
+/.tools
