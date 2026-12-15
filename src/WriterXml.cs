@@ -394,7 +394,7 @@ namespace Dec
                         Dbg.Err($"Somehow ended up with an unsupported converter {converter.GetType()}");
                     }
                 }
-                catch (Exception e)
+                catch (Exception e) when (!(e is StackGuardException))
                 {
                     Dbg.Ex(e);
                 }

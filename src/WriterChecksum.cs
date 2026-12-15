@@ -13,6 +13,7 @@ namespace Dec
         public Recorder.IUserSettings UserSettings { get; }
 
         private readonly ReferenceTables tables;
+        internal readonly StackGuardState stackGuard = new StackGuardState();
         internal readonly Dictionary<object, int> seenReferences;
         internal readonly HashSet<object> seenReferencesUnordered;
 
@@ -406,6 +407,9 @@ namespace Dec
 
         public override bool WriteReference(object value)
         {
+            // Every shareable class is composed through here; WriteRecord and WriteConvertible catch the rest of checksum's unbounded recursion. See ARCHITECTURE.md "Stack Exhaustion".
+            StackGuard.Check(writer.stackGuard, null);
+
             if (writer.seenReferencesUnordered.Contains(value))
             {
                 Dbg.Err("Attempting to reference object first seen in an unordered context; this will cause problems. Come to Discord and pester me if you need this fixed.");
@@ -676,6 +680,9 @@ namespace Dec
 
         public override void WriteRecord(IRecordable value)
         {
+            // A boxed IRecordable struct reaches here without passing WriteReference.
+            StackGuard.Check(writer.stackGuard, null);
+
             writer.AddChecksum((int)NodeTag.Record, this);
 
             RecorderRun(value);
@@ -691,6 +698,8 @@ namespace Dec
 
         public override void WriteConvertible(Converter converter, object value)
         {
+            StackGuard.Check(writer.stackGuard, null);
+
             try
             {
                 writer.AddChecksum((int)NodeTag.Convertible, this);
@@ -712,7 +721,7 @@ namespace Dec
                     Dbg.Err($"Somehow ended up with an unsupported converter {converter.GetType()}");
                 }
             }
-            catch (Exception e)
+            catch (Exception e) when (!(e is StackGuardException))
             {
                 Dbg.Ex(e);
             }

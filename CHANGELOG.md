@@ -70,6 +70,7 @@ All notable changes to this project will be documented in this file.
 * When several layers of an inherited dec give a `class` for the same member, the most-derived one now wins; previously a child naming a class for an object its parent had already set up was an error. A layer that replaces the member, with `mode="replace"` or as a container written with no mode, now discards earlier layers' class along with their contents, and a container's class no longer has to match a C# default that it replaces, in decs and in `Recorder.Read` alike.
 
 ### Fixed
+* Process-killing stack overflow reading, parsing, or checksumming deeply nested unshared data. It's reported as an error instead, and the read or checksum is abandoned; the parser keeps what it read of that dec.
 * Recorder.Read crash on a `<Ref>` element with invalid `class`.
 * Deep shared objects at exactly the wrong depth could end up corrupted.
 * Typo in the shared-reference mismatch error message.

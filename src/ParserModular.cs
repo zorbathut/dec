@@ -338,7 +338,7 @@ namespace Dec
                 s_Status = Status.Processing;
 
                 var setupCollection = new Setup.Collection(excludeDatabaseOwned: false);
-                var readerContext = new ReaderGlobals() { allowReflection = true, allowRefs = false, writeDecPaths = true, setupCollection = setupCollection };
+                var readerContext = new ReaderGlobals() { allowReflection = true, allowRefs = false, writeDecPaths = true, setupCollection = setupCollection, stackGuard = new StackGuardState() };
 
                 // Collate reader decs
                 var registeredDecs = new Dictionary<(Type, string), List<ReaderFileDec.ReaderDec>>();
@@ -514,7 +514,21 @@ namespace Dec
                     var generatedOrders = completeOrders.Select(order => order.nodeFactory(new PathDec(id.Item1, id.Item2))).ToList();
 
                     var targetDec = Database.Get(id.Item1, id.Item2);
-                    Serialization.ParseElement(generatedOrders, targetDec.GetType(), targetDec, readerContext, new Recorder.Settings(), isRootDec: true, ordersOverride: generatedOrders.Select(order => (Serialization.ParseCommand.Patch, node: order)).ToList());
+                    try
+                    {
+                        Serialization.ParseElement(generatedOrders, targetDec.GetType(), targetDec, readerContext, new Recorder.Settings(), isRootDec: true, ordersOverride: generatedOrders.Select(order => (Serialization.ParseCommand.Patch, node: order)).ToList());
+                    }
+                    catch (StackGuardException)
+                    {
+                        // Reported below, from the guard, which also catches a trip that user code swallowed.
+                    }
+
+                    if (readerContext.stackGuard.Tripped != null)
+                    {
+                        // The dec keeps whatever was parsed before the guard tripped, as it would after any other per-dec parse error, and goes on to its setup like them.
+                        Dbg.Err(readerContext.stackGuard.Tripped.Report($"the rest of dec [{id.Item1}:{id.Item2}]"));
+                        readerContext.stackGuard.Tripped = null;
+                    }
                 }
 
                 // Validate CompatDecLookup now that all decs are registered

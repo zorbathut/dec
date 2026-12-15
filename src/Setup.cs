@@ -789,7 +789,7 @@ namespace Dec
                             dec.ConfigErrors(err => Dbg.Err($"{dec}: {err}"));
                             #pragma warning restore CS0618
                         }
-                        catch (Exception e)
+                        catch (Exception e) when (!(e is StackGuardException))
                         {
                             Dbg.Ex(new Exception($"Exception thrown during ConfigErrors on {dec}", e));
                         }
@@ -807,7 +807,7 @@ namespace Dec
                             dec.PostLoad(err => Dbg.Err($"{dec}: {err}"));
                             #pragma warning restore CS0618
                         }
-                        catch (Exception e)
+                        catch (Exception e) when (!(e is StackGuardException))
                         {
                             Dbg.Ex(new Exception($"Exception thrown during PostLoad on {dec}", e));
                         }
@@ -852,7 +852,7 @@ namespace Dec
             {
                 node.method.Invoke(entry.obj, new object[] { reporter });
             }
-            catch (Exception e)
+            catch (Exception e) when (!(e is StackGuardException))
             {
                 if (e is TargetInvocationException && e.InnerException != null)
                 {
@@ -881,7 +881,7 @@ namespace Dec
                     // Reports go straight through the Config handlers from whatever thread this lands on; handlers are required to be threadsafe when threading is in use, as documented on Config.
                     InvokeSetupMethod(node, entry, err => Dbg.Err($"{InstancePrefix(node, entry)}: {err}"));
                 }
-                catch
+                catch (Exception e) when (!(e is StackGuardException))
                 {
                     // A throwing error handler is a legitimate configuration, but in practice the only thing that reaches here is a handler's own throw after it received the message, and letting it escape would tear down the whole Parallel loop and take sibling instances with it.
                 }

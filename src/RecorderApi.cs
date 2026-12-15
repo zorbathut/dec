@@ -60,7 +60,23 @@ namespace Dec
         /// <summary>
         /// Parses the output of Write, generating an object and all its related serialized data.
         /// </summary>
+        /// <remarks>
+        /// Data nested too deeply for the current thread's stack is reported as an error and the whole read is abandoned, returning default; this mostly happens on small-stack runtimes such as interpreted WebAssembly. Write data with `.Shared()` links to keep it shallow.
+        /// </remarks>
         public static T Read<T>(string input, string stringName = "input", IUserSettings userSettings = null)
+        {
+            var guard = new StackGuardState();
+            try
+            {
+                return ReadUnguarded<T>(input, stringName, userSettings, guard);
+            }
+            catch (StackGuardException)
+            {
+                return ReadAbandoned<T>(guard);
+            }
+        }
+
+        private static T ReadUnguarded<T>(string input, string stringName, IUserSettings userSettings, StackGuardState guard)
         {
             Serialization.Initialize();
 
@@ -78,7 +94,7 @@ namespace Dec
                 // We'll be doing a second parse to parse *many* of these, but not all
                 var furtherParsing = new List<Action>();
                 var refDict = new Dictionary<string, object>();
-                var readerGlobals = new ReaderGlobals() { allowReflection = false, allowRefs = true, setupCollection = new Setup.Collection(excludeDatabaseOwned: true) };
+                var readerGlobals = new ReaderGlobals() { allowReflection = false, allowRefs = true, setupCollection = new Setup.Collection(excludeDatabaseOwned: true), stackGuard = guard };
 
                 foreach (var reference in refs)
                 {
@@ -97,7 +113,7 @@ namespace Dec
                             {
                                 refInstance = converterString.ReadObj(reference.node.GetText(), reference.node.GetContext());
                             }
-                            catch (Exception e)
+                            catch (Exception e) when (!(e is StackGuardException))
                             {
                                 Dbg.Ex(new ConverterReadException(reference.node.GetContext(), converter, e));
 
@@ -120,7 +136,7 @@ namespace Dec
                                     recorderReader.BodyRecord(converterRecord, refInstance);
                                     recorderReader.ReportUnusedFields();
                                 }
-                                catch (Exception e)
+                                catch (Exception e) when (!(e is StackGuardException))
                                 {
                                     Dbg.Ex(new ConverterReadException(reference.node.GetContext(), converter, e));
                                 }
@@ -143,13 +159,13 @@ namespace Dec
                                         recorderReader.BodyRead(converterFactory, refInstance);
                                         recorderReader.ReportUnusedFields();
                                     }
-                                    catch (Exception e)
+                                    catch (Exception e) when (!(e is StackGuardException))
                                     {
                                         Dbg.Ex(new ConverterReadException(reference.node.GetContext(), converter, e));
                                     }
                                 });
                             }
-                            catch (Exception e)
+                            catch (Exception e) when (!(e is StackGuardException))
                             {
                                 Dbg.Ex(new ConverterReadException(reference.node.GetContext(), converter, e));
                             }
@@ -213,6 +229,9 @@ namespace Dec
                 var result = Serialization.ParseElementTyped<T>(new List<ReaderNodeParseable>() { parseNode }, typeof(T), null, readerGlobals, new Recorder.Settings() { shared = Settings.Shared.Flexible });
 
                 // Register the ref objects for setup now rather than at creation time; three of the four creation branches above never pass through ParseElement's hook, and registering pre-population stubs would probe user GetHashCode/Equals on default-fields objects. By this point everything is populated, and dedup absorbs whatever the hook already caught.
+                // User code may have caught the stack guard's exception; the parse is truncated all the same.
+                guard.ThrowIfTripped();
+
                 foreach (var reference in refs)
                 {
                     readerGlobals.setupCollection.RegisterInstance(refDict[reference.id], reference.node);
@@ -227,7 +246,30 @@ namespace Dec
         /// <summary>
         /// Parses the output of WriteSimple, generating an object and all its related serialized data.
         /// </summary>
+        /// <remarks>
+        /// Data nested too deeply for the current thread's stack is reported as an error and the whole read is abandoned, returning default; this mostly happens on small-stack runtimes such as interpreted WebAssembly.
+        /// </remarks>
         public static T ReadSimple<T>(string input, string rootTag, string stringName = "input", IUserSettings userSettings = null)
+        {
+            var guard = new StackGuardState();
+            try
+            {
+                return ReadSimpleUnguarded<T>(input, rootTag, stringName, userSettings, guard);
+            }
+            catch (StackGuardException)
+            {
+                return ReadAbandoned<T>(guard);
+            }
+        }
+
+        // A read the stack guard stopped is abandoned whole: the deep part never finished, and setup functions mustn't run on what did. The guard keeps the first trip, which is where the data first ran too deep, whatever was thrown since.
+        private static T ReadAbandoned<T>(StackGuardState guard)
+        {
+            Dbg.Err(guard.Tripped.Report("the read"));
+            return default;
+        }
+
+        private static T ReadSimpleUnguarded<T>(string input, string rootTag, string stringName, IUserSettings userSettings, StackGuardState guard)
         {
             Serialization.Initialize();
 
@@ -239,11 +281,14 @@ namespace Dec
                     return default;
                 }
 
-                var readerContext = new ReaderGlobals() { allowReflection = false, allowRefs = false, setupCollection = new Setup.Collection(excludeDatabaseOwned: true) };
+                var readerContext = new ReaderGlobals() { allowReflection = false, allowRefs = false, setupCollection = new Setup.Collection(excludeDatabaseOwned: true), stackGuard = guard };
 
                 // And now, we can finally parse our actual root element!
                 // (which accounts for a tiny percentage of things that need to be parsed)
                 var result = Serialization.ParseElementTyped<T>(new List<ReaderNodeParseable>() { reader }, typeof(T), null, readerContext, new Recorder.Settings() { shared = Settings.Shared.Flexible });
+
+                // User code may have caught the stack guard's exception; the parse is truncated all the same.
+                guard.ThrowIfTripped();
 
                 Setup.ExecuteRecorder(readerContext.setupCollection);
 
@@ -293,7 +338,7 @@ namespace Dec
         ///
         /// This does not guarantee immutability between versions of Dec; the result may change on library update. Also, unlike normal Dec serialization, Checksum is very sensitive to underlying types. As an example, it will generate different results for SomeEnum.SomeValue and "SomeValue". In general, permanent storage of Checksums is not recommended; this is designed for runtime comparisons only.
         ///
-        /// The Checksum system does not currently have a working solution for shared objects or stack-overflow prevention. If you need this in your project, please ask on Discord.
+        /// The Checksum system does not currently have a working solution for shared objects or for splitting deep nesting. Data nested too deeply for the stack is reported as an error, and the checksum throws rather than return a value. If you need this in your project, please ask on Discord.
         ///
         /// Each thread keeps the tables this uses to track references from one call to the next, up to around 12 MB per thread when it runs both Clone and Checksum on very large object graphs; a graph of more than 100,000 objects doesn't keep them.
         /// </remarks>
@@ -305,8 +350,7 @@ namespace Dec
             {
                 using (var writerChecksum = new WriterChecksum(userSettings))
                 {
-                    Serialization.ComposeElement(writerChecksum.Start(), target, typeof(T));
-
+                    ComposeGuarded(writerChecksum, target);
                     return writerChecksum.FinishChecksum();
                 }
             }
@@ -391,13 +435,33 @@ namespace Dec
             }
         }
 
+        // A checksum has no value that means "failed", and returning any value would let two abandoned checksums compare equal, so this throws even when the error handler doesn't. User code may have caught the stack guard's exception on its way out; the checksum is incomplete all the same.
+        private static void ComposeGuarded<T>(WriterChecksum writerChecksum, T value)
+        {
+            try
+            {
+                Serialization.ComposeElement(writerChecksum.Start(), value, typeof(T));
+            }
+            catch (StackGuardException)
+            {
+                // Reported below, from the guard, which also catches a trip that user code swallowed.
+            }
+
+            if (writerChecksum.stackGuard.Tripped != null)
+            {
+                var message = writerChecksum.stackGuard.Tripped.Report("the checksum");
+                Dbg.Err(message);
+                throw new InvalidOperationException(message);
+            }
+        }
+
         // Stops after stopAt tokens, or runs to the end at -1. Each pass finishes before the next starts, so they all reuse the same reference tables.
         private static (ulong checksum, long tokens, Path stopPath) ChecksumDiffPass<T>(T value, long stopAt, IUserSettings userSettings)
         {
             using (var writerChecksum = new WriterChecksum(userSettings))
             {
                 writerChecksum.SetStopAt(stopAt);
-                Serialization.ComposeElement(writerChecksum.Start(), value, typeof(T));
+                ComposeGuarded(writerChecksum, value);
 
                 return (writerChecksum.FinishChecksum(), writerChecksum.GetTokensIfNotStopped(), writerChecksum.GetStopPath());
             }

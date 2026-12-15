@@ -273,7 +273,7 @@ namespace Dec
                     unityDebug ??= asm.GetType("UnityEngine.Debug", throwOnError: false);
                     godotGd ??= asm.GetType("Godot.GD", throwOnError: false);
                 }
-                catch
+                catch (Exception e) when (!(e is StackGuardException))
                 {
                     // Some assemblies throw on GetType() if a dependency is missing. If the engine type lives in such an assembly, the engine isn't really usable anyway.
                 }

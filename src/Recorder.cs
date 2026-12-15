@@ -656,6 +656,8 @@ namespace Dec
         public bool allowReflection;
         // Set at construction by Parser and Recorder.Read/ReadSimple, null for Clone; assigning at construction matters, because copies of this struct (RecorderReader, deferred ref closures) are taken before parsing starts.
         public Setup.Collection setupCollection;
+        // Set at construction like setupCollection, by the operations that catch the stack guard (Parser, Recorder.Read/ReadSimple); null for Clone.
+        public StackGuardState stackGuard;
     }
 
     internal class RecorderReader : Recorder

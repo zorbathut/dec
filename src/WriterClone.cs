@@ -661,7 +661,7 @@ namespace Dec
                     {
                         recorderReader.BodyRecord(resultAsIRecordable);
                     }
-                    catch (Exception e)
+                    catch (Exception e) when (!(e is StackGuardException))
                     {
                         Dbg.Ex(e);
                     }
@@ -1170,7 +1170,7 @@ namespace Dec
             {
                 recorderReader.BodyRecord(ref value, record);
             }
-            catch (Exception e)
+            catch (Exception e) when (!(e is StackGuardException))
             {
                 Dbg.Ex(e);
             }

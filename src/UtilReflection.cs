@@ -148,7 +148,7 @@ namespace Dec
                     // Dynamic (AssemblyBuilder) and reflection-only assemblies throw this; skip them.
                     continue;
                 }
-                catch (Exception e)
+                catch (Exception e) when (!(e is StackGuardException))
                 {
                     // Something unexpected - don't silently swallow it, but keep going so one broken assembly doesn't take out type discovery for the whole process.
                     Dbg.Err($"Failed to read references from {asm.FullName}: {e}");

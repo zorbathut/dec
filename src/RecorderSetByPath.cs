@@ -263,7 +263,7 @@ namespace Dec
                 {
                     updated = converterRecord.RecordObj(current, recorder);
                 }
-                catch (Exception e)
+                catch (Exception e) when (!(e is StackGuardException))
                 {
                     Dbg.Ex(e);
                     return (false, current);

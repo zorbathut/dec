@@ -578,6 +578,9 @@ namespace Dec
             bool hasReferenceId = false, bool asThis = false,
             List<(ParseCommand command, ReaderNodeParseable node)> ordersOverride = null)
         {
+            // Every descent of the reader passes through here, so this is the one place it checks for stack exhaustion; new recursion must come through here too. See ARCHITECTURE.md "Stack Exhaustion".
+            StackGuard.Check(globals.stackGuard, nodes != null && nodes.Count > 0 ? nodes[0] : null);
+
             var result = ParseElement_Worker(nodes, type, original, globals, recSettings, fieldInfo, isRootDec, hasReferenceId, asThis, ordersOverride);
 
             // I just really don't want to put this code at the end of *every single return*, that would be insane
@@ -955,7 +958,7 @@ namespace Dec
                         {
                             result = converterString.ReadObj(node.GetText() ?? "", node.GetContext());
                         }
-                        catch (Exception e)
+                        catch (Exception e) when (!(e is StackGuardException))
                         {
                             Dbg.Ex(new ConverterReadException(node.GetContext(), converter, e));
 
@@ -1012,7 +1015,7 @@ namespace Dec
 
                             recorderReader.ReportUnusedFields();
                         }
-                        catch (Exception e)
+                        catch (Exception e) when (!(e is StackGuardException))
                         {
                             Dbg.Ex(new ConverterReadException(bodyNode.GetContext(), converter, e));
 
@@ -1049,7 +1052,7 @@ namespace Dec
                         {
                             result = recorderReader.BodyCreate(converterFactory);
                         }
-                        catch (Exception e)
+                        catch (Exception e) when (!(e is StackGuardException))
                         {
                             Dbg.Ex(new ConverterReadException(bodyNode.GetContext(), converter, e));
                         }
@@ -1064,7 +1067,7 @@ namespace Dec
                             result = recorderReader.BodyRead(converterFactory, result);
                             recorderReader.ReportUnusedFields();
                         }
-                        catch (Exception e)
+                        catch (Exception e) when (!(e is StackGuardException))
                         {
                             Dbg.Ex(new ConverterReadException(bodyNode.GetContext(), converter, e));
 
@@ -1167,7 +1170,7 @@ namespace Dec
                         {
                             recorderReader.BodyRecord(recordable);
                         }
-                        catch (Exception e)
+                        catch (Exception e) when (!(e is StackGuardException))
                         {
                             Dbg.Ex(e);
                         }
@@ -1985,7 +1988,7 @@ namespace Dec
                         {
                             result = converterString.ReadObj(text, context);
                         }
-                        catch (Exception e)
+                        catch (Exception e) when (!(e is StackGuardException))
                         {
                             Dbg.Ex(new ConverterReadException(context, converter, e));
 
@@ -2009,7 +2012,7 @@ namespace Dec
                         Dbg.Err($"Somehow ended up with an unsupported converter {converter.GetType()}");
                     }
                 }
-                catch (Exception e)
+                catch (Exception e) when (!(e is StackGuardException))
                 {
                     Dbg.Ex(e);
                 }
@@ -2132,7 +2135,7 @@ namespace Dec
 
                     return TypeDescriptor.GetConverter(type).ConvertFromString(text);
                 }
-                catch (System.Exception)  // I would normally not catch System.Exception, but TypeConverter is wrapping FormatException in an Exception for some reason
+                catch (System.Exception e) when (!(e is StackGuardException))  // I would normally not catch System.Exception, but TypeConverter is wrapping FormatException in an Exception for some reason
                 {
                     Dbg.Err($"{context}: {text} is not a valid value for {type.Name}");
                     return original;
