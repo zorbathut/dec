@@ -7,6 +7,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- Read by the trimmer from dec.dll itself, wherever Dec is trimmed. -->
+    <EmbeddedResource Include="ILLink.Descriptors.xml" LogicalName="ILLink.Descriptors.xml" />
+  </ItemGroup>
+
+  <ItemGroup>
     <None Include="../CHANGELOG.md" Pack="true" Visible="true" PackagePath="" />
     <None Include="../README.md" Pack="true" Visible="true" PackagePath="" />
     <None Include="../LICENSE-MIT" Pack="true" Visible="true" PackagePath="" />

@@ -1,0 +1,29 @@
+<!-- Embedded in dec.dll, so a trimmed app using Dec (a WebAssembly or NativeAOT publish) keeps what Dec reaches by reflection in the framework and nothing names statically. Dec reads and writes tuples through their ItemN properties and fields, and constructs them through their constructors, for whatever tuple types the data holds; and it compares dictionary keys with the dictionary's own Comparer, found by reflection, falling back to default equality when there's none to find. Anything new Dec reaches by reflection in the framework belongs here too; the WebAssembly test cells (test/wasm), which publish trimmed, are what notice when it's missing. -->
+<linker>
+    <assembly fullname="System.Private.CoreLib">
+        <type fullname="System.Tuple`1" preserve="all" />
+        <type fullname="System.Tuple`2" preserve="all" />
+        <type fullname="System.Tuple`3" preserve="all" />
+        <type fullname="System.Tuple`4" preserve="all" />
+        <type fullname="System.Tuple`5" preserve="all" />
+        <type fullname="System.Tuple`6" preserve="all" />
+        <type fullname="System.Tuple`7" preserve="all" />
+        <type fullname="System.Tuple`8" preserve="all" />
+        <type fullname="System.ValueTuple`1" preserve="all" />
+        <type fullname="System.ValueTuple`2" preserve="all" />
+        <type fullname="System.ValueTuple`3" preserve="all" />
+        <type fullname="System.ValueTuple`4" preserve="all" />
+        <type fullname="System.ValueTuple`5" preserve="all" />
+        <type fullname="System.ValueTuple`6" preserve="all" />
+        <type fullname="System.ValueTuple`7" preserve="all" />
+        <type fullname="System.ValueTuple`8" preserve="all" />
+        <type fullname="System.Collections.Generic.Dictionary`2">
+            <property name="Comparer" />
+        </type>
+    </assembly>
+    <assembly fullname="System.Collections.Concurrent">
+        <type fullname="System.Collections.Concurrent.ConcurrentDictionary`2">
+            <property name="Comparer" />
+        </type>
+    </assembly>
+</linker>
