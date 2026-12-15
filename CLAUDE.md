@@ -354,7 +354,7 @@ Write tests against the *seam* you actually want to defend — pure functions, d
 - `/test/integration/`: Integration tests
 - `/test/integration_unified/`: Additional integration tests
 - Test naming convention: `dec-test-{type}.csproj`
-- Uses NUnit 3.12.0 with Coverlet for code coverage
+- Uses NUnit 3.14.0 with Coverlet for code coverage
 
 ## Important Notes
 
