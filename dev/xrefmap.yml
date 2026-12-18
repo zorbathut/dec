@@ -134,6 +134,42 @@ references:
   commentId: F:Dec.Config.DefaultHandlerThrowExceptions
   fullName: Dec.Config.DefaultHandlerThrowExceptions
   nameWithType: Config.DefaultHandlerThrowExceptions
+- uid: Dec.Config.EnvironmentLimits
+  name: Config.EnvironmentLimits
+  href: api/Dec.Config.EnvironmentLimits.html
+  commentId: T:Dec.Config.EnvironmentLimits
+  fullName: Dec.Config.EnvironmentLimits
+  nameWithType: Config.EnvironmentLimits
+- uid: Dec.Config.EnvironmentLimits.BrowserDisallowed
+  name: BrowserDisallowed
+  href: api/Dec.Config.EnvironmentLimits.html#Dec_Config_EnvironmentLimits_BrowserDisallowed
+  commentId: F:Dec.Config.EnvironmentLimits.BrowserDisallowed
+  fullName: Dec.Config.EnvironmentLimits.BrowserDisallowed
+  nameWithType: Config.EnvironmentLimits.BrowserDisallowed
+- uid: Dec.Config.EnvironmentLimits.BrowserLimitsForced
+  name: BrowserLimitsForced
+  href: api/Dec.Config.EnvironmentLimits.html#Dec_Config_EnvironmentLimits_BrowserLimitsForced
+  commentId: F:Dec.Config.EnvironmentLimits.BrowserLimitsForced
+  fullName: Dec.Config.EnvironmentLimits.BrowserLimitsForced
+  nameWithType: Config.EnvironmentLimits.BrowserLimitsForced
+- uid: Dec.Config.EnvironmentLimits.DesktopLimitsForced
+  name: DesktopLimitsForced
+  href: api/Dec.Config.EnvironmentLimits.html#Dec_Config_EnvironmentLimits_DesktopLimitsForced
+  commentId: F:Dec.Config.EnvironmentLimits.DesktopLimitsForced
+  fullName: Dec.Config.EnvironmentLimits.DesktopLimitsForced
+  nameWithType: Config.EnvironmentLimits.DesktopLimitsForced
+- uid: Dec.Config.EnvironmentLimits.PlatformLimitsOptimal
+  name: PlatformLimitsOptimal
+  href: api/Dec.Config.EnvironmentLimits.html#Dec_Config_EnvironmentLimits_PlatformLimitsOptimal
+  commentId: F:Dec.Config.EnvironmentLimits.PlatformLimitsOptimal
+  fullName: Dec.Config.EnvironmentLimits.PlatformLimitsOptimal
+  nameWithType: Config.EnvironmentLimits.PlatformLimitsOptimal
+- uid: Dec.Config.EnvironmentLimits.Unspecified
+  name: Unspecified
+  href: api/Dec.Config.EnvironmentLimits.html#Dec_Config_EnvironmentLimits_Unspecified
+  commentId: F:Dec.Config.EnvironmentLimits.Unspecified
+  fullName: Dec.Config.EnvironmentLimits.Unspecified
+  nameWithType: Config.EnvironmentLimits.Unspecified
 - uid: Dec.Config.ErrorHandler
   name: ErrorHandler
   href: api/Dec.Config.html#Dec_Config_ErrorHandler
@@ -160,6 +196,19 @@ references:
   isSpec: "True"
   fullName: Dec.Config.ExceptionHandler
   nameWithType: Config.ExceptionHandler
+- uid: Dec.Config.GetEnvironmentLimits
+  name: GetEnvironmentLimits()
+  href: api/Dec.Config.html#Dec_Config_GetEnvironmentLimits
+  commentId: M:Dec.Config.GetEnvironmentLimits
+  fullName: Dec.Config.GetEnvironmentLimits()
+  nameWithType: Config.GetEnvironmentLimits()
+- uid: Dec.Config.GetEnvironmentLimits*
+  name: GetEnvironmentLimits
+  href: api/Dec.Config.html#Dec_Config_GetEnvironmentLimits_
+  commentId: Overload:Dec.Config.GetEnvironmentLimits
+  isSpec: "True"
+  fullName: Dec.Config.GetEnvironmentLimits
+  nameWithType: Config.GetEnvironmentLimits
 - uid: Dec.Config.InfoHandler
   name: InfoHandler
   href: api/Dec.Config.html#Dec_Config_InfoHandler
@@ -173,6 +222,19 @@ references:
   isSpec: "True"
   fullName: Dec.Config.InfoHandler
   nameWithType: Config.InfoHandler
+- uid: Dec.Config.SetEnvironmentLimits(Dec.Config.EnvironmentLimits)
+  name: SetEnvironmentLimits(EnvironmentLimits)
+  href: api/Dec.Config.html#Dec_Config_SetEnvironmentLimits_Dec_Config_EnvironmentLimits_
+  commentId: M:Dec.Config.SetEnvironmentLimits(Dec.Config.EnvironmentLimits)
+  fullName: Dec.Config.SetEnvironmentLimits(Dec.Config.EnvironmentLimits)
+  nameWithType: Config.SetEnvironmentLimits(Config.EnvironmentLimits)
+- uid: Dec.Config.SetEnvironmentLimits*
+  name: SetEnvironmentLimits
+  href: api/Dec.Config.html#Dec_Config_SetEnvironmentLimits_
+  commentId: Overload:Dec.Config.SetEnvironmentLimits
+  isSpec: "True"
+  fullName: Dec.Config.SetEnvironmentLimits
+  nameWithType: Config.SetEnvironmentLimits
 - uid: Dec.Config.TypeCachesClear
   name: TypeCachesClear()
   href: api/Dec.Config.html#Dec_Config_TypeCachesClear

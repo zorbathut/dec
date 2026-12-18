@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>WebAssembly </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="WebAssembly ">
+      
+      
+      <link rel="icon" href="../favicon.ico">
+      <link rel="stylesheet" href="../public/docfx.min.css">
+      <link rel="stylesheet" href="../public/main.css">
+      <meta name="docfx:navrel" content="../toc.html">
+      <meta name="docfx:tocrel" content="toc.html">
+      
+      
+      
+      
+      <meta name="docfx:docurl" content="https://github.com/zorbathut/dec/blob/dev/doc/documentation/webassembly.md/#L1">
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:pagePrev" content="Previous">
+      <meta name="loc:pageNext" content="Next">
+      <meta name="loc:anchor" content="Anchor">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:changeVersion" content="Change version">
+      <meta name="loc:changeLocale" content="Change locale">
+      <meta name="loc:changeMoniker" content="Change moniker">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../index.html">
+            <img id="logo" class="svg" src="../logo.svg" alt="">
+            
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="">
+<h1 id="webassembly">WebAssembly</h1>
+
+<p>Dec's test suite runs on .NET 11's browser WebAssembly runtimes: Mono interpreted, Mono AOT-compiled, Mono AOT-compiled with threads, and the experimental CoreCLR interpreter. This can take some configuration to tune properly.</p>
+<h2 id="deeply-nested-data">Deeply nested data</h2>
+<p>Browsers give WebAssembly much less stack than desktop runtimes, and Safari's threaded Web Workers least of all, at about 450 KB. With AOT compilation, .NET can't see how much of the browser's own stack is left, so Dec can't detect exhaustion before the browser kills the call with &quot;Maximum call stack size exceeded&quot;, thereby irrevocably corrupting the .NET runtime.</p>
+<p>Dec therefore counts depth instead. <code>Recorder.Write</code>, <code>Recorder.Clone</code>, and <code>Recorder.Checksum</code> are limited to a fixed number of nested nodes on the stack and resume the rest from a shallow stack later. Where Dec can't split, as with deep unshared data in <code>Recorder.Read</code>, it reports the data as too deeply nested rather than crash. Clone can only do this at <code>.Shared()</code> objects, so record long chains with <code>.Shared()</code> links.</p>
+<p>There is, as near as I can tell, no way to reliably detect the stack size from within .NET besides &quot;run up against it (and irrevocably corrupt the .NET runtime)&quot;, which is obviously not a good solution. Dec autodetects running in a browser, and refuses to work there until you tell it which limits to use with <code>Config.SetEnvironmentLimits</code>.</p>
+<p>You've got two choices:</p>
+<ul>
+<li>Explicitly limit Dec to browser limits everywhere. If this config change is made on all platforms then it will limit the depth available on desktop. On the other hand, you'll also be (more) assured that anything that works on desktop will also work on mobile.</li>
+<li>Tell Dec to set browser limits based on platform. This allows it to take advantage of the desktop's further stack depth but - if you're doing most of your development on desktop - invites an entire class of release-only bugs.</li>
+</ul>
+<p>We recommend the first, which is:</p>
+<p><code>Dec.Config.SetEnvironmentLimits(Dec.Config.EnvironmentLimits.BrowserLimitsForced);</code></p>
+<p>and you can find the other options in the EnvironmentLimits enum.</p>
+<p>Be aware that Dec's limits cover its own recursion and reasonable common Record() functions, but a <code>Record()</code> function that itself uses a lot of stack between calls into Dec can still overflow. If Safari-with-aot-threading is a deployment target, we highly recommend explicitly testing on Safari.</p>
+<p>If you're not planning to use threading, or are but know it won't be run on Safari, or Safari has increased its limits since this writing, you are <em>to the best of our knowledge</em> safe to turn on desktop limits everywhere, with Dec.Config.EnvironmentLimits.DesktopLimitsForced. Use this at your own risk.</p>
+<p>If future web browsers are even more restrictive and it breaks your code, well, sorry.</p>
+<p>Better solutions appreciated.</p>
+<h2 id="trimming">Trimming</h2>
+<p>A wasm release publish is trimmed. Dec carries a trimmer descriptor that keeps what it reaches by reflection in the framework (tuple members and dictionary comparers); Dec's test suite passes trimmed with <code>TrimMode=partial</code>, which trims only the framework, though that only shows what the suite exercises. With <code>TrimMode=full</code>, the trimmer also removes members of your own types that only Dec's reflection reaches; root your assemblies (<code>TrimmerRootAssembly</code>) or describe what to keep.</p>
+<p>Tuple fields serialize under the element names from their <code>TupleElementNamesAttribute</code>. If a trimmer removed that attribute, the same data would be written with <code>li</code> elements instead, so keep it if you configure more aggressive trimming.</p>
+<h2 id="cultures">Cultures</h2>
+<p>A wasm app loads only part of ICU's culture data by default. A <code>Config.CultureInfo</code> outside it silently falls back to invariant formatting, which changes how numbers parse. Set <code>BlazorWebAssemblyLoadAllGlobalizationData</code> to <code>true</code> in your project to load all of it, or pick a culture in the default set.</p>
+
+</article>
+
+        <div class="contribution d-print-none">
+          <a href="https://github.com/zorbathut/dec/blob/dev/doc/documentation/webassembly.md/#L1" class="edit-link">Edit this page</a>
+        </div>
+
+        <div class="next-article d-print-none border-top" id="nextArticle"></div>
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          <span>Made with <a href="https://dotnet.github.io/docfx">docfx</a></span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

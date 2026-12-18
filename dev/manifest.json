@@ -75,6 +75,20 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Dec.Config.EnvironmentLimits.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Dec.Config.EnvironmentLimits.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Dec.Config.EnvironmentLimits",
+      "Summary": "<p sourcefile=\"api/Dec.Config.EnvironmentLimits.yml\" sourcestartlinenumber=\"1\">Which stack limits Dec works within. See <xref href=\"Dec.Config.SetEnvironmentLimits(Dec.Config.EnvironmentLimits)\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Dec.Config.yml",
       "output": {
         ".html": {
@@ -1043,6 +1057,16 @@
       "output": {
         ".html": {
           "relative_path": "documentation/type.html"
+        }
+      },
+      "version": ""
+    },
+    {
+      "type": "Conceptual",
+      "source_relative_path": "documentation/webassembly.md",
+      "output": {
+        ".html": {
+          "relative_path": "documentation/webassembly.html"
         }
       },
       "version": ""

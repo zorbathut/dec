@@ -306,7 +306,7 @@
 
   <h3 id="Dec_Recorder_Checksum__1___0_Dec_Recorder_IUserSettings_" data-uid="Dec.Recorder.Checksum``1(``0,Dec.Recorder.IUserSettings)">
     <span dir="auto">Checksum&lt;T&gt;(T, IUserSettings)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/zorbathut/dec/blob/dev/src/RecorderApi.cs/#L300"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/zorbathut/dec/blob/dev/src/RecorderApi.cs/#L357"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns a checksum of the object. This is a non-cryptographic hash of the serialized data, and is not guaranteed to be unique or safe against malicious tampering.</p>
@@ -346,7 +346,8 @@
   <div class="markdown level1 remarks"><p>This returns a checksum of input data. Traversing the data is done through the Record system and it will pick up all data that Write() or Clone() will see.</p>
 <p>This does not rely on GetHashCode() and is guaranteed to return the same number across runs, even if object hashes have changed or non-ordered containers like HashSet or Dictionary have chosen to store things in a different &quot;order&quot;. This also guarantees the same result on different platforms.</p>
 <p>This does not guarantee immutability between versions of Dec; the result may change on library update. Also, unlike normal Dec serialization, Checksum is very sensitive to underlying types. As an example, it will generate different results for SomeEnum.SomeValue and &quot;SomeValue&quot;. In general, permanent storage of Checksums is not recommended; this is designed for runtime comparisons only.</p>
-<p>The Checksum system does not currently have a working solution for shared objects or stack-overflow prevention. If you need this in your project, please ask on Discord.</p>
+<p>The Checksum system does not currently have a working solution for shared objects. If you need this in your project, please ask on Discord.</p>
+<p>Deeply nested records are split off and checksummed later from a shallow stack, at a fixed depth that doesn't depend on Config, so the result is the same on every platform. Nesting that can't be split, such as containers inside containers, is reported as an error once it's too deep for the stack or past the limit Config.SetEnvironmentLimits chose, and the checksum throws rather than return a value.</p>
 <p>Each thread keeps the tables this uses to track references from one call to the next, up to around 12 MB per thread when it runs both Clone and Checksum on very large object graphs; a graph of more than 100,000 objects doesn't keep them.</p>
 </div>
 
@@ -357,7 +358,7 @@
 
   <h3 id="Dec_Recorder_ChecksumDiff__1___0___0_System_Action_System_String__Dec_Recorder_IUserSettings_" data-uid="Dec.Recorder.ChecksumDiff``1(``0,``0,System.Action{System.String},Dec.Recorder.IUserSettings)">
     <span dir="auto">ChecksumDiff&lt;T&gt;(T, T, Action&lt;string&gt;, IUserSettings)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/zorbathut/dec/blob/dev/src/RecorderApi.cs/#L327"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/zorbathut/dec/blob/dev/src/RecorderApi.cs/#L385"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Compares two objects and reports the first point where they differ in their serialized structure.</p>
@@ -406,7 +407,7 @@
 
   <h3 id="Dec_Recorder_Clone__1___0_Dec_Recorder_IUserSettings_" data-uid="Dec.Recorder.Clone``1(``0,Dec.Recorder.IUserSettings)">
     <span dir="auto">Clone&lt;T&gt;(T, IUserSettings)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/zorbathut/dec/blob/dev/src/RecorderApi.cs/#L266"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/zorbathut/dec/blob/dev/src/RecorderApi.cs/#L319"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Makes a copy of an object.</p>
@@ -556,7 +557,7 @@
 
   <h3 id="Dec_Recorder_Read__1_System_String_System_String_Dec_Recorder_IUserSettings_" data-uid="Dec.Recorder.Read``1(System.String,System.String,Dec.Recorder.IUserSettings)">
     <span dir="auto">Read&lt;T&gt;(string, string, IUserSettings)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/zorbathut/dec/blob/dev/src/RecorderApi.cs/#L63"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/zorbathut/dec/blob/dev/src/RecorderApi.cs/#L70"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Parses the output of Write, generating an object and all its related serialized data.</p>
@@ -594,6 +595,9 @@
 
 
 
+  <h4 class="section" id="Dec_Recorder_Read__1_System_String_System_String_Dec_Recorder_IUserSettings__remarks">Remarks</h4>
+  <div class="markdown level1 remarks"><p>Data nested too deeply for the current thread's stack, or past the limit Config.SetEnvironmentLimits chose, is reported as an error and the whole read is abandoned, returning default; this mostly happens in web browsers, whose stacks are small. Write data with <code>.Shared()</code> links to keep it shallow.</p>
+</div>
 
 
 
@@ -602,7 +606,7 @@
 
   <h3 id="Dec_Recorder_ReadSimple__1_System_String_System_String_System_String_Dec_Recorder_IUserSettings_" data-uid="Dec.Recorder.ReadSimple``1(System.String,System.String,System.String,Dec.Recorder.IUserSettings)">
     <span dir="auto">ReadSimple&lt;T&gt;(string, string, string, IUserSettings)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/zorbathut/dec/blob/dev/src/RecorderApi.cs/#L230"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/zorbathut/dec/blob/dev/src/RecorderApi.cs/#L258"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Parses the output of WriteSimple, generating an object and all its related serialized data.</p>
@@ -642,6 +646,9 @@
 
 
 
+  <h4 class="section" id="Dec_Recorder_ReadSimple__1_System_String_System_String_System_String_Dec_Recorder_IUserSettings__remarks">Remarks</h4>
+  <div class="markdown level1 remarks"><p>Data nested too deeply for the current thread's stack, or past the limit Config.SetEnvironmentLimits chose, is reported as an error and the whole read is abandoned, returning default; this mostly happens in web browsers, whose stacks are small.</p>
+</div>
 
 
 
@@ -875,7 +882,7 @@ Also, be aware that excessively deep hierarchies full of factory callbacks may r
 
   <h3 id="Dec_Recorder_WriteSimple__1___0_System_String_Dec_Recorder_IUserSettings_" data-uid="Dec.Recorder.WriteSimple``1(``0,System.String,Dec.Recorder.IUserSettings)">
     <span dir="auto">WriteSimple&lt;T&gt;(T, string, IUserSettings)</span>
-  <a class="header-action link-secondary" title="View Source" href="https://github.com/zorbathut/dec/blob/dev/src/RecorderApi.cs/#L28"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View Source" href="https://github.com/zorbathut/dec/blob/dev/src/RecorderApi.cs/#L30"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns a fully-formed XML document starting at an object. Supports tree layouts only; no shared objects, no loops, no self-referencing objects.</p>
