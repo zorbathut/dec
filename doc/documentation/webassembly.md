@@ -1,12 +1,33 @@
 # WebAssembly
 
-Dec's test suite runs on .NET 11's browser WebAssembly runtimes: Mono interpreted, Mono AOT-compiled, Mono AOT-compiled with threads, and the experimental CoreCLR interpreter. A few things behave differently there.
+Dec's test suite runs on .NET 11's browser WebAssembly runtimes: Mono interpreted, Mono AOT-compiled, Mono AOT-compiled with threads, and the experimental CoreCLR interpreter. This can take some configuration to tune properly.
 
 ## Deeply nested data
 
-The wasm interpreters have small stacks. Reading or parsing data nested a few hundred levels deep without `.Shared()` links runs out of stack well before it would on desktop. Dec detects this and reports an error instead of crashing: `Recorder.Read` and `ReadSimple` return default, the parser keeps what it read of that dec, and `Recorder.Checksum` throws rather than return a value. Recording long chains of objects with `.Shared()` lets Dec write them as references, which keeps them shallow.
+Browsers give WebAssembly much less stack than desktop runtimes, and Safari's threaded Web Workers least of all, at about 450 KB. With AOT compilation, .NET can't see how much of the browser's own stack is left, so Dec can't detect exhaustion before the browser kills the call with "Maximum call stack size exceeded", thereby irrevocably corrupting the .NET runtime.
 
-Some limits remain. Dec's check covers its own recursion, so a `Record()` function that itself uses a lot of stack between calls into Dec can still overflow. On the experimental CoreCLR interpreter the check fires but the runtime overflows anyway, so deep data still crashes there. And with Mono AOT, nesting that `Recorder.Checksum` can't split, such as containers inside containers, runs out of the browser's own stack after about a thousand levels, which Dec can't see, and crashes.
+Dec therefore counts depth instead. `Recorder.Write`, `Recorder.Clone`, and `Recorder.Checksum` are limited to a fixed number of nested nodes on the stack and resume the rest from a shallow stack later. Where Dec can't split, as with deep unshared data in `Recorder.Read`, it reports the data as too deeply nested rather than crash. Clone can only do this at `.Shared()` objects, so record long chains with `.Shared()` links.
+
+There is, as near as I can tell, no way to reliably detect the stack size from within .NET besides "run up against it (and irrevocably corrupt the .NET runtime)", which is obviously not a good solution. Dec autodetects running in a browser, and refuses to work there until you tell it which limits to use with `Config.SetEnvironmentLimits`.
+
+You've got two choices:
+
+* Explicitly limit Dec to browser limits everywhere. If this config change is made on all platforms then it will limit the depth available on desktop. On the other hand, you'll also be (more) assured that anything that works on desktop will also work on mobile.
+* Tell Dec to set browser limits based on platform. This allows it to take advantage of the desktop's further stack depth but - if you're doing most of your development on desktop - invites an entire class of release-only bugs.
+
+We recommend the first, which is:
+
+`Dec.Config.SetEnvironmentLimits(Dec.Config.EnvironmentLimits.BrowserLimitsForced);`
+
+and you can find the other options in the EnvironmentLimits enum.
+
+Be aware that Dec's limits cover its own recursion and reasonable common Record() functions, but a `Record()` function that itself uses a lot of stack between calls into Dec can still overflow. If Safari-with-aot-threading is a deployment target, we highly recommend explicitly testing on Safari.
+
+If you're not planning to use threading, or are but know it won't be run on Safari, or Safari has increased its limits since this writing, you are *to the best of our knowledge* safe to turn on desktop limits everywhere, with Dec.Config.EnvironmentLimits.DesktopLimitsForced. Use this at your own risk.
+
+If future web browsers are even more restrictive and it breaks your code, well, sorry.
+
+Better solutions appreciated.
 
 ## Trimming
 

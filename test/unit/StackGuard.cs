@@ -208,11 +208,6 @@ namespace DecTest
             return root;
         }
 
-        private static bool IsGuardError(string err)
-        {
-            return err.Contains("nested too deeply");
-        }
-
         [Test]
         public void Read_DeepUnshared_ReportsAndAbandons()
         {

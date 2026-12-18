@@ -10,6 +10,8 @@ namespace Dec
         /// </summary>
         public static string Write<T>(T target, bool pretty = false, IUserSettings userSettings = null)
         {
+            Config.EnvironmentLimitsRequire();
+
             Serialization.Initialize();
 
             using (var _ = new CultureInfoScope(Config.CultureInfo))
@@ -27,6 +29,8 @@ namespace Dec
         /// </summary>
         public static string WriteSimple<T>(T target, string rootTag, IUserSettings userSettings = null)
         {
+            Config.EnvironmentLimitsRequire();
+
             Serialization.Initialize();
 
             using (var _ = new CultureInfoScope(Config.CultureInfo))
@@ -61,10 +65,12 @@ namespace Dec
         /// Parses the output of Write, generating an object and all its related serialized data.
         /// </summary>
         /// <remarks>
-        /// Data nested too deeply for the current thread's stack is reported as an error and the whole read is abandoned, returning default; this mostly happens on small-stack runtimes such as interpreted WebAssembly. Write data with `.Shared()` links to keep it shallow.
+        /// Data nested too deeply for the current thread's stack, or past the limit Config.SetEnvironmentLimits chose, is reported as an error and the whole read is abandoned, returning default; this mostly happens in web browsers, whose stacks are small. Write data with `.Shared()` links to keep it shallow.
         /// </remarks>
         public static T Read<T>(string input, string stringName = "input", IUserSettings userSettings = null)
         {
+            Config.EnvironmentLimitsRequire();
+
             var guard = new StackGuardState();
             try
             {
@@ -247,10 +253,12 @@ namespace Dec
         /// Parses the output of WriteSimple, generating an object and all its related serialized data.
         /// </summary>
         /// <remarks>
-        /// Data nested too deeply for the current thread's stack is reported as an error and the whole read is abandoned, returning default; this mostly happens on small-stack runtimes such as interpreted WebAssembly.
+        /// Data nested too deeply for the current thread's stack, or past the limit Config.SetEnvironmentLimits chose, is reported as an error and the whole read is abandoned, returning default; this mostly happens in web browsers, whose stacks are small.
         /// </remarks>
         public static T ReadSimple<T>(string input, string rootTag, string stringName = "input", IUserSettings userSettings = null)
         {
+            Config.EnvironmentLimitsRequire();
+
             var guard = new StackGuardState();
             try
             {
@@ -310,6 +318,8 @@ namespace Dec
         /// </remarks>
         public static T Clone<T>(T obj, IUserSettings userSettings = null)
         {
+            Config.EnvironmentLimitsRequire();
+
             Serialization.Initialize();
 
             using (var _ = new CultureInfoScope(Config.CultureInfo))
@@ -340,12 +350,14 @@ namespace Dec
         ///
         /// The Checksum system does not currently have a working solution for shared objects. If you need this in your project, please ask on Discord.
         ///
-        /// Deeply nested records are split off and checksummed later from a shallow stack, at a fixed depth, so the result is the same on every platform. Nesting that can't be split, such as containers inside containers, is reported as an error once it's too deep for the stack, and the checksum throws rather than return a value.
+        /// Deeply nested records are split off and checksummed later from a shallow stack, at a fixed depth that doesn't depend on Config, so the result is the same on every platform. Nesting that can't be split, such as containers inside containers, is reported as an error once it's too deep for the stack or past the limit Config.SetEnvironmentLimits chose, and the checksum throws rather than return a value.
         ///
         /// Each thread keeps the tables this uses to track references from one call to the next, up to around 12 MB per thread when it runs both Clone and Checksum on very large object graphs; a graph of more than 100,000 objects doesn't keep them.
         /// </remarks>
         public static ulong Checksum<T>(T target, IUserSettings userSettings = null)
         {
+            Config.EnvironmentLimitsRequire();
+
             Serialization.Initialize();
 
             using (var _ = new CultureInfoScope(Config.CultureInfo))
@@ -372,6 +384,8 @@ namespace Dec
         /// </remarks>
         public static void ChecksumDiff<T>(T lhs, T rhs, Action<string> report, IUserSettings userSettings = null)
         {
+            Config.EnvironmentLimitsRequire();
+
             Serialization.Initialize();
 
             using (var _ = new CultureInfoScope(Config.CultureInfo))

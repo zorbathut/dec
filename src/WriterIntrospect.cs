@@ -18,6 +18,9 @@ namespace Dec
         // Mirrors WriterXmlRecord's reference bookkeeping: first-encounter position sharedness per object, giving the same multiplicity errors a real save emits and terminating repeat/cyclic encounters.
         internal Dictionary<object, (bool sharedPosition, Path path)> seenObjects = new Dictionary<object, (bool, Path)>(ComparerIdentity.Instance);
 
+        // Enumeration never splits, so it stops at the stack ceiling, and at 100 nodes even where the ceiling is higher; compose mode has no reference system to end a cycle otherwise.
+        internal readonly int maxDepth = Math.Min(100, Config.StackCeilingDepth());
+
         public WriterIntrospect(Recorder.IUserSettings userSettings, Func<Reflection.Entry, bool> shouldDescend, bool compose)
         {
             this.UserSettings = userSettings;
@@ -32,7 +35,6 @@ namespace Dec
         private readonly Reflection.Entry entry;
         private readonly bool isRoot;
         private readonly int depth;
-        private const int MaxRecursionDepth = 100;
 
         // Set beneath a position with no channel to carry a write back (a ConverterFactory body, or a value-type root), so Writable stays honest below it.
         private bool writableSuppressed;
@@ -157,7 +159,7 @@ namespace Dec
         // Every descent passes through here, whether into a record body, a converter body, a reflection walk, or a container, so the depth cap holds for all of them; compose mode has no reference system to terminate a cycle otherwise.
         private bool ConsultDescend()
         {
-            if (depth >= MaxRecursionDepth)
+            if (depth >= writer.maxDepth)
             {
                 Dbg.Err($"[{Path.Serialize()}]: Depth limiter ran into an unshareable node stack that's too deep. Recommend using more `.Shared()` calls to allow for stack splitting. Enumeration stops here.");
                 return false;

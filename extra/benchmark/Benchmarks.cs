@@ -1545,6 +1545,7 @@ namespace DecBenchmark
             FinishParser();
 
             Dec.Config.TestChecksumSplitDepth = Split;
+            Dec.Config.TestStackSplitDepth = Split;
 
             int nextId = 0;
             SceneNode Build(SceneNode parent, int levels, int branch)
@@ -1572,6 +1573,7 @@ namespace DecBenchmark
         public void Cleanup()
         {
             Dec.Config.TestChecksumSplitDepth = null;
+            Dec.Config.TestStackSplitDepth = null;
             CleanupDec();
         }
 

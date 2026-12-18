@@ -17,6 +17,7 @@ All notable changes to this project will be documented in this file.
 * `IRefName`, letting an object name its own entry in a Recorder's reference block instead of accepting a generated `ref00000`-style name.
 * `IRefForce`, hoisting an object into the reference block even when only one reference to it exists. This requires `.Shared()` positions, just like any other reference.
 * `ConverterFactoryFields`, a converter base that records a type as a list of its fields (`RecordField`), compiled to code once per converter; useful for types you can't give a `Record()` function. Unlike `Record()`, reading resets every listed field to its default first, so a field missing from the data ends up default.
+* `Config.SetEnvironmentLimits()`, choosing the stack limits Dec works within. Desktop needs no choice; in a web browser, Dec refuses to work until one is made. Under browser limits, Clone warns about unshared nesting past 12 nodes and errors past 24; Read, Write, Checksum, dec parsing, and `Reflection.Enumerate` report data nested past 32 where they can't split it, and Write writes null in its place.
 
 ### Breaking
 * `SetupDependsOnAttribute` removed, replaced with `[Dec.SetupAfter]`.
@@ -75,7 +76,7 @@ All notable changes to this project will be documented in this file.
 ### Fixed
 * NullReferenceException serializing tuples in trimmed builds, such as WebAssembly and NativeAOT publishes.
 * Duplicate dictionary keys compared with default equality instead of the dictionary's comparer in trimmed builds.
-* Process-killing stack overflow reading, parsing, or checksumming deeply nested unshared data. It's reported as an error instead, and the read or checksum is abandoned; the parser keeps what it read of that dec.
+* Process-killing stack overflow reading, parsing, writing, or checksumming deeply nested data, even a few dozen levels deep in Safari's Web Workers.
 * Spurious `Recorder.Clone` depth warnings for unshared fields deep inside `.Shared()` structures.
 * Recorder.Read crash on a `<Ref>` element with invalid `class`.
 * Deep shared objects at exactly the wrong depth could end up corrupted.

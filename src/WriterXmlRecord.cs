@@ -11,6 +11,21 @@ namespace Dec
         public override bool AllowDecPath { get => true; }
         public override Recorder.IUserSettings UserSettings { get; }
 
+        // An object already written becomes a reference to it.
+        internal override bool WillInline(object value)
+        {
+            return !refToElement.ContainsKey(value);
+        }
+
+        // Finish hoists deep shared elements into the refs block and checks what's left against the ceiling.
+        internal override bool NestingIsFinal
+        {
+            get
+            {
+                return false;
+            }
+        }
+
         // Maps between object and the in-place element. This does *not* yet have the ref ID tagged, and will have to be extracted into a new Element later.
         private Dictionary<object, (XElement element, Path path)> refToElement = new Dictionary<object, (XElement, Path)>(ComparerIdentity.Instance);
         private Dictionary<XElement, object> elementToRef = new Dictionary<XElement, object>();
@@ -224,6 +239,17 @@ namespace Dec
             refsPendingHoist.Clear();
         }
 
+        // Shared elements nested deeper than this are hoisted into the refs block, so reading the file nests only so far; half the ceiling at most, which leaves the rest for unshared nesting below them. Magic number should probably be configurable at some point.
+        private const int HoistDepthMax = 20;
+
+        // How deep unshared elements may nest before the file is reported as unreadable, unless Config.StackCeilingDepth() is lower.
+        private const int UnsharedDepthMax = 120;
+
+        private int HoistDepth()
+        {
+            return Math.Max(1, Math.Min(HoistDepthMax, ceilingDepth / 2));
+        }
+
         public bool ProcessDepthLimitedReferences(XElement node, int depthRemaining)
         {
             // An object we've already named has already been hoisted; its element is still in elementToRef, but it's an empty stub by now and stripping it again would produce a second, contentless Ref.
@@ -234,9 +260,21 @@ namespace Dec
 
                 return true;
             }
-            else if (depthRemaining <= -100)
+            else if (depthRemaining <= HoistDepth() - Math.Min(UnsharedDepthMax, ceilingDepth))
             {
-                Dbg.Err("Depth limiter ran into an unshareable node stack that's too deep. Recommend using more `.Shared()` calls to allow for stack splitting. Generated file may not be readable (ask on Discord if you need this) and is likely to be very inefficient.");
+                if (ceilingDepth < UnsharedDepthMax)
+                {
+                    // Past Config.StackCeilingDepth() the reader would refuse the whole file, so this part is dropped instead, the way WriteReference drops what it can't nest.
+                    string error = $"Data is nested too deeply, past the {ceilingDepth} levels Config.SetEnvironmentLimits allows in this environment; writing null in its place. {StackGuardException.Advice}";
+                    Dbg.Err(error);
+                    node.RemoveNodes();
+                    ElementMarkFailed(node, error);
+                }
+                else
+                {
+                    Dbg.Err("Depth limiter ran into an unshareable node stack that's too deep. Recommend using more `.Shared()` calls to allow for stack splitting. Generated file may not be readable (ask on Discord if you need this) and is likely to be very inefficient.");
+                }
+
                 return false;
             }
             else
@@ -284,8 +322,7 @@ namespace Dec
                 bool found = false;
                 for (int i = 0; i < depthTestsPending.Count; ++i)
                 {
-                    // Magic number should probably be configurable at some point
-                    found |= ProcessDepthLimitedReferences(depthTestsPending[i], 20);
+                    found |= ProcessDepthLimitedReferences(depthTestsPending[i], HoistDepth());
                 }
                 depthTestsPending.Clear();
 

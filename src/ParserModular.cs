@@ -180,6 +180,9 @@ namespace Dec
         /// </summary>
         public ParserModular(Recorder.IUserSettings userSettings = null)
         {
+            // Before anything touches the parser's global status, so a refused parser leaves nothing behind.
+            Config.EnvironmentLimitsRequire();
+
             this.userSettings = userSettings;
 
             if (s_Status != Status.Uninitialized)

@@ -29,7 +29,7 @@ Some cells lack things parts of the suite need. Those tests call `DecUtilLib.Cap
 | `Threads` | all but `mono-aot-threads` | single-threaded runtimes |
 | `SourceTree` | every cell | meta-tests that scan `src/` |
 | `DeepStack` | interpreters | the suite's deliberately deep data overflows them; Dec's stack guard refuses it, which `StackGuard` tests cover |
-| `GuardReliable` | `coreclr-interp`, AOT cells | CoreCLR's interpreter overflows even after the guard trips; AOT code runs out of V8's own stack, which the guard can't see (ARCHITECTURE.md "Stack Exhaustion") |
+| `GuardReliable` | `coreclr-interp` | CoreCLR's interpreter overflows even after the guard trips (ARCHITECTURE.md "Stack Exhaustion"). The AOT cells run out of the JavaScript engine's own stack, which .NET can't see, but the browser limits' ceiling stops Dec first there |
 | `PreciseGc` | AOT cells | conservative stack scanning can keep a dropped object alive |
 
 A new test needing one of these calls `Require`; a new gap gets a new `Capability`, declared where it applies.

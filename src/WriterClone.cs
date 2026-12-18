@@ -34,9 +34,19 @@ namespace Dec
         // A node goes back here once its parent's resolution is done with it (or, if its own resolution was deferred, once that finishes), so a clone allocates about as many nodes as it holds at once rather than one per position. Free nodes are chained through their own nodeFreeNext, so the pool itself never allocates.
         private WriterNodeClone nodeFreeHead;
 
+        // Derived once per clone from Config.StackSplitDepth(). A shared object deeper than sharedSplitDepth is deferred to a fresh stack; unshared nesting past unsharedWarnDepth warns and past unsharedErrorDepth errors, then defers anyway. The shared split sits well below the warning, so the unshared links between two shared ones fit under it.
+        internal readonly int sharedSplitDepth;
+        internal readonly int unsharedWarnDepth;
+        internal readonly int unsharedErrorDepth;
+
         public WriterClone(Recorder.IUserSettings userSettings)
         {
             this.UserSettings = userSettings;
+
+            int split = Config.StackSplitDepth();
+            sharedSplitDepth = Math.Max(1, Math.Min(20, split / 4));
+            unsharedWarnDepth = Math.Max(1, split / 2);
+            unsharedErrorDepth = split;
 
             tables = ReferenceTables.Take();
             cloneReferences = tables.clones;
@@ -273,9 +283,6 @@ namespace Dec
         // This is kind of painfully hacky, because when it's created, we don't know if it's going to represent a new stack start.
         // So we just kinda adjust it as we go.
         private int depth;
-        // Past these, CreateResult warns and then errors about unshareable nesting; a recorded struct deeper than WarnRecursionDepth takes the general path so it gets the same diagnostics.
-        private const int WarnRecursionDepth = 50;
-        private const int MaxRecursionDepth = 100;
 
         // Set when this node's resolution was deferred to a pending write, which then releases the node itself instead of its parent doing so.
         private bool resolvePending;
@@ -543,16 +550,16 @@ namespace Dec
             if (!done)
             {
                 bool doPending = false;
-                if (depth > 20 && result != null && !result.GetType().IsValueType && sharable)
+                if (depth > writer.sharedSplitDepth && result != null && !result.GetType().IsValueType && sharable)
                 {
                     doPending = true;
                 }
-                else if (depth > MaxRecursionDepth)
+                else if (depth > writer.unsharedErrorDepth)
                 {
                     Dbg.Err("Depth limiter ran into an unshareable node stack that's too deep. Recommend using more `.Shared()` calls to allow for stack splitting. This may cause data corruption.");
                     doPending = true;
                 }
-                else if (depth > WarnRecursionDepth)
+                else if (depth > writer.unsharedWarnDepth)
                 {
                     // this is currently going to be way too spammy, we'll fix it later
                     Dbg.Wrn("Depth limiter is running into an unshareable node stack that's too deep. Recommend using more `.Shared()` calls to allow for stack splitting.");
@@ -1148,7 +1155,7 @@ namespace Dec
         private bool TryResolveRecorded<T>(CloneSlot<T> typed, ref T value)
         {
             // Left to GetResult when a read through it has already cloned this, or when it would warn about the depth.
-            if (originalSet || depth > WarnRecursionDepth)
+            if (originalSet || depth > writer.unsharedWarnDepth)
             {
                 return false;
             }
@@ -1215,7 +1222,7 @@ namespace Dec
             int childDepth = resetDepth ? 0 : depth + 1;
 
             // Factories create the object themselves in the general path.
-            if (typeof(T).IsValueType && RecorderSettings.factories == null && childDepth <= WarnRecursionDepth && CloneRecordedStruct<T>.AppliesElement() && !Config.TestForceFallbackEmit)
+            if (typeof(T).IsValueType && RecorderSettings.factories == null && childDepth <= writer.unsharedWarnDepth && CloneRecordedStruct<T>.AppliesElement() && !Config.TestForceFallbackEmit)
             {
                 var child = writer.NodeAcquire(childDepth, RecorderSettings.CreateChild(), PathPending.Same(this));
 

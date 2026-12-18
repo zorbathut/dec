@@ -658,6 +658,8 @@ namespace Dec
         public Setup.Collection setupCollection;
         // Set at construction like setupCollection, by the operations that catch the stack guard (Parser, Recorder.Read/ReadSimple); null for Clone.
         public StackGuardState stackGuard;
+        // How many Serialization.ParseElement calls enclose this copy, for StackGuard's ceiling.
+        public int depth;
     }
 
     internal class RecorderReader : Recorder

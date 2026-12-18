@@ -96,6 +96,8 @@ namespace Dec
         /// </remarks>
         public static Entry Enumerate<T>(T obj, Func<Entry, bool> shouldDescend = null, Recorder.IUserSettings userSettings = null)
         {
+            Config.EnvironmentLimitsRequire();
+
             if (obj == null)
             {
                 Dbg.Err("Reflection.Enumerate called with a null object");
@@ -141,6 +143,8 @@ namespace Dec
         /// </remarks>
         public static void SetByPath(object obj, Path path, object value, Recorder.IUserSettings userSettings = null)
         {
+            Config.EnvironmentLimitsRequire();
+
             if (obj == null)
             {
                 Dbg.Err("Reflection.SetByPath called with a null object");

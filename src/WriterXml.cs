@@ -13,6 +13,33 @@ namespace Dec
         // The inheritance tree is kind of messed up right now and should be fixed.
         private WriterUtil.PendingWriteCoordinator pendingWriteCoordinator = new WriterUtil.PendingWriteCoordinator();
 
+        // Snapshotted once per write. See Config.StackSplitDepth() and Config.StackCeilingDepth().
+        internal readonly int ceilingDepth;
+        internal readonly int splitDepth;
+
+        protected WriterXml()
+        {
+            ceilingDepth = Config.StackCeilingDepth();
+
+            // At most half the ceiling, leaving the rest for the containers between one record and the next.
+            splitDepth = Math.Max(1, Math.Min(Config.StackSplitDepth(), ceilingDepth / 2));
+        }
+
+        // Whether writing this object puts its contents here, rather than a reference to where they already are.
+        internal virtual bool WillInline(object value)
+        {
+            return true;
+        }
+
+        // Whether the element tree as written is what the reader will nest through. Only a Record file hoists deep shared elements into its refs block afterwards.
+        internal virtual bool NestingIsFinal
+        {
+            get
+            {
+                return true;
+            }
+        }
+
         public abstract bool AllowReflection { get; }
         public abstract bool AllowDecPath { get; }
         public abstract Recorder.IUserSettings UserSettings { get; }
@@ -20,7 +47,7 @@ namespace Dec
         public abstract bool RegisterReference(object referenced, XElement element, Recorder.Settings recSettings, Path path);
 
         // An empty element reads back as a default-constructed object, which is worse than nothing; this reads back as null, and says why.
-        protected static void ElementMarkFailed(XElement element, string reason)
+        internal static void ElementMarkFailed(XElement element, string reason)
         {
             element.SetAttributeValue("null", "true");
             element.SetAttributeValue("error", reason);
@@ -46,7 +73,6 @@ namespace Dec
         // This is kind of painfully hacky, because when it's created, we don't know if it's going to represent a new stack start.
         // So we just kinda adjust it as we go.
         private int depth;
-        private const int MaxRecursionDepth = 100;
 
         public override bool AllowReflection { get => writer.AllowReflection; }
         public override bool AllowDecPath { get => writer.AllowDecPath; }
@@ -63,11 +89,15 @@ namespace Dec
 
         private readonly Path path;
 
-        private WriterNodeXml(WriterXml writer, XContainer parent, string label, int depth, Recorder.Settings settings, Path path) : base(settings)
+        // How deep this node's element sits in the tree, which, unlike `depth`, a pending write never resets.
+        private readonly int nesting;
+
+        private WriterNodeXml(WriterXml writer, XContainer parent, string label, int depth, int nesting, Recorder.Settings settings, Path path) : base(settings)
         {
             this.writer = writer;
             this.path = path;
             this.depth = depth;
+            this.nesting = nesting;
 
             node = new XElement(label);
             parent.Add(node);
@@ -75,31 +105,31 @@ namespace Dec
 
         public static WriterNodeXml StartDec(WriterXmlCompose writer, XContainer decRoot, string type, string decName)
         {
-            var node = new WriterNodeXml(writer, decRoot, type, 0, new Recorder.Settings(), new PathDec(type, decName));
+            var node = new WriterNodeXml(writer, decRoot, type, 0, 0, new Recorder.Settings(), new PathDec(type, decName));
             node.GetXElement().Add(new XAttribute("decName", decName));
             return node;
         }
 
         public static WriterNodeXml StartRecord(WriterXml writer, XContainer decRoot, string name, Type type, string pathId)
         {
-            return new WriterNodeXml(writer, decRoot, name, 0, new Recorder.Settings() { shared = Recorder.Settings.Shared.Flexible }, new PathRoot(pathId));
+            return new WriterNodeXml(writer, decRoot, name, 0, 0, new Recorder.Settings() { shared = Recorder.Settings.Shared.Flexible }, new PathRoot(pathId));
         }
 
         internal WriterNodeXml CreateNamedChild(string label, Recorder.Settings settings, Path newPath)
         {
-            return new WriterNodeXml(writer, node, label, depth + 1, settings, newPath);
+            return new WriterNodeXml(writer, node, label, depth + 1, nesting + 1, settings, newPath);
         }
 
         // this should be WriterNodeXml but this C# doesn't support that
         public override WriterNode CreateRecorderChild(string label, Recorder.Settings settings)
         {
-            return new WriterNodeXml(writer, node, label, depth + 1, settings, new PathMember(Path, label));
+            return new WriterNodeXml(writer, node, label, depth + 1, nesting + 1, settings, new PathMember(Path, label));
         }
 
         // this should be WriterNodeXml but this C# doesn't support that
         public override WriterNode CreateReflectionChild(System.Reflection.FieldInfo field, Recorder.Settings settings)
         {
-            return new WriterNodeXml(writer, node, field.Name, depth + 1, settings, new PathMember(Path, field.Name));
+            return new WriterNodeXml(writer, node, field.Name, depth + 1, nesting + 1, settings, new PathMember(Path, field.Name));
         }
 
         public override void WritePrimitive(object value)
@@ -202,6 +232,16 @@ namespace Dec
 
         public override bool WriteReference(object value)
         {
+            // Every class passes through here, including the containers that never reset `depth`, so this bounds how deep writing recurses where the stack can't be measured. Without a refs block to hoist into, it also bounds how deep the reader will nest.
+            // The object's own fields sit one level deeper, and the reader counts those too.
+            if ((writer.NestingIsFinal ? nesting : depth) + 1 >= writer.ceilingDepth && writer.WillInline(value))
+            {
+                string error = $"[{Path.Serialize()}]: Data is nested too deeply, past the {writer.ceilingDepth} levels Config.SetEnvironmentLimits allows in this environment; writing null in its place. {StackGuardException.Advice}";
+                Dbg.Err(error);
+                WriterXml.ElementMarkFailed(node, error);
+                return true;
+            }
+
             return writer.RegisterReference(value, node, RecorderSettings, Path);
         }
 
@@ -355,7 +395,7 @@ namespace Dec
 
         public override void WriteRecord(IRecordable value)
         {
-            if (depth < MaxRecursionDepth)
+            if (depth < writer.splitDepth)
             {
                 // This is somewhat faster than a full pending write (5-10% faster in one test case, though with a lot of noise), so we do it whenever we can.
                 RecorderRun(value);
@@ -373,7 +413,7 @@ namespace Dec
             // Convertibles are kind of a wildcard, so right now we're just changing this to Flexible mode
             MakeRecorderContextChild();
 
-            if (depth < MaxRecursionDepth)
+            if (depth < writer.splitDepth)
             {
                 try
                 {

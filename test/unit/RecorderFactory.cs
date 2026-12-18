@@ -523,6 +523,8 @@ namespace DecTest
         [Test]
         public void RecursiveKiller([Values] RecorderMode mode)
         {
+            StackLimitsDesktop();
+
             bool gotRef = false;
             for (int depth = 15; depth < 25; ++depth)
             {
@@ -610,6 +612,8 @@ namespace DecTest
         [Test]
         public void RecursiveListKiller([Values] RecorderMode mode)
         {
+            StackLimitsDesktop();
+
             bool gotRef = false;
             for (int depth = 4; depth < 8; ++depth)
             {

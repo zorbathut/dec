@@ -511,7 +511,7 @@ namespace Dec
         public override bool WriteReference(object value)
         {
             // Every shareable class is composed through here; WriteRecord and WriteConvertible catch the rest of checksum's unbounded recursion. See ARCHITECTURE.md "Stack Exhaustion".
-            StackGuard.Check(writer.stackGuard, null);
+            StackGuard.Check(writer.stackGuard, null, depth);
 
             if (writer.seenReferencesUnordered.Contains(value))
             {
@@ -791,7 +791,7 @@ namespace Dec
         public override void WriteRecord(IRecordable value)
         {
             // A boxed IRecordable struct reaches here without passing WriteReference.
-            StackGuard.Check(writer.stackGuard, null);
+            StackGuard.Check(writer.stackGuard, null, depth);
 
             writer.AddChecksum((int)NodeTag.Record, this);
 
@@ -814,7 +814,7 @@ namespace Dec
 
         public override void WriteConvertible(Converter converter, object value)
         {
-            StackGuard.Check(writer.stackGuard, null);
+            StackGuard.Check(writer.stackGuard, null, depth);
 
             writer.AddChecksum((int)NodeTag.Convertible, this);
 

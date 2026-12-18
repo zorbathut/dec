@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.InteropServices;
 
 namespace Dec
 {
@@ -191,6 +192,132 @@ namespace Dec
         private static Func<Type, Converter> ConverterFactoryBacking;
 
         /// <summary>
+        /// Which stack limits Dec works within. See <see cref="SetEnvironmentLimits"/>.
+        /// </summary>
+        /// <remarks>
+        /// See webassembly.md for details.
+        /// </remarks>
+        public enum EnvironmentLimits
+        {
+            /// <summary>
+            /// No choice made. Dec uses desktop limits on desktop, and refuses to work in a web browser.
+            /// </summary>
+            Unspecified,
+
+            /// <summary>
+            /// This doesn't run in web browsers. Dec uses desktop limits on desktop, and refuses to work in a web browser.
+            /// </summary>
+            BrowserDisallowed,
+
+            /// <summary>
+            /// Desktop limits everywhere, including web browsers.
+            /// </summary>
+            /// <remarks>
+            /// Only for apps that know their browsers have room.
+            /// </remarks>
+            DesktopLimitsForced,
+
+            /// <summary>
+            /// Desktop limits on desktop, browser limits in a web browser.
+            /// </summary>
+            /// <remarks>
+            /// Not recommended; invites release-only bugs. 
+            /// </remarks>
+            PlatformLimitsOptimal,
+
+            /// <summary>
+            /// Browser limits everywhere, so that development on desktop runs into the same limits a browser will.
+            /// </summary>
+            /// <remarks>
+            /// Recommended for any app that ships in a web browser.
+            /// </remarks>
+            BrowserLimitsForced,
+        }
+
+        /// <summary>
+        /// Chooses the stack limits Dec works within.
+        /// </summary>
+        /// <remarks>
+        /// Web browsers give WebAssembly much less stack than desktop runtimes, and .NET can't measure how much of it is left, so Dec limits how deeply it nests instead. Desktop runtimes need no choice; in a web browser, Dec refuses to work until one is made. See the WebAssembly documentation page.
+        ///
+        /// Call this once at startup, before using Dec. Changing it later can make data saved under the earlier choice unreadable. As with other Config mutations, this must not race with Parser or Recorder operations on other threads.
+        /// </remarks>
+        public static void SetEnvironmentLimits(EnvironmentLimits limits)
+        {
+            if (!Enum.IsDefined(typeof(EnvironmentLimits), limits))
+            {
+                Dbg.Err($"Config.SetEnvironmentLimits called with {limits}, which isn't an EnvironmentLimits value; keeping {environmentLimits}");
+                return;
+            }
+
+            environmentLimits = limits;
+        }
+
+        /// <summary>
+        /// The stack limits chosen through <see cref="SetEnvironmentLimits"/>.
+        /// </summary>
+        public static EnvironmentLimits GetEnvironmentLimits()
+        {
+            return environmentLimits;
+        }
+        private static EnvironmentLimits environmentLimits = EnvironmentLimits.Unspecified;
+
+        // How many nested nodes Write and Clone handle on the stack before deferring the rest; Clone derives its lower limits from it. Browsers are sized for Safari's Web Workers, about 450 KB, which ran out after roughly 40 to 60 nodes.
+        internal const int StackSplitDepthDesktop = 100;
+        internal const int StackSplitDepthBrowser = 24;
+
+        // How deeply nested data may be where Dec can't split it, before it's reported as too deep. Desktop has no limit, since Dec detects exhaustion there directly. Browsers are sized for Safari's Web Workers, where reading a chain of unshared records ran out at 44 nodes through a ConverterRecord and at 52 to 56 otherwise.
+        internal const int StackCeilingDepthDesktop = int.MaxValue;
+        internal const int StackCeilingDepthBrowser = 32;
+
+        private static readonly bool PlatformBrowser = RuntimeInformation.IsOSPlatform(OSPlatform.Create("BROWSER"));
+
+        // Every public operation that can recurse calls this first, before any side effect and outside any catch-all, so a refusal stops the whole operation cleanly.
+        internal static void EnvironmentLimitsRequire()
+        {
+            LimitsBrowser();
+        }
+
+        // Whether the browser limits apply. Throws, after reporting, if Dec mustn't run here, whatever the error handler does: there are no limits it could safely carry on with.
+        private static bool LimitsBrowser()
+        {
+            bool browser = TestPlatformBrowser ?? PlatformBrowser;
+            switch (environmentLimits)
+            {
+                case EnvironmentLimits.PlatformLimitsOptimal:
+                    return browser;
+                case EnvironmentLimits.BrowserLimitsForced:
+                    return true;
+                case EnvironmentLimits.DesktopLimitsForced:
+                    return false;
+                default:
+                    if (!browser)
+                    {
+                        return false;
+                    }
+
+                    string message = environmentLimits == EnvironmentLimits.BrowserDisallowed
+                        ? "Dec is running in a web browser, but this app called Config.SetEnvironmentLimits(Config.EnvironmentLimits.BrowserDisallowed), so Dec refuses to work. To run in browsers, choose Config.EnvironmentLimits.BrowserLimitsForced instead."
+                        : "Dec is running in a web browser, where it can't measure how much stack is left, and Config.SetEnvironmentLimits() hasn't been called, so Dec refuses to work. Call Config.SetEnvironmentLimits(Config.EnvironmentLimits.BrowserLimitsForced) at startup, before using Dec; https://zorbathut.github.io/dec/release/documentation/webassembly.html explains the choices.";
+                    Dbg.Err(message);
+                    throw new InvalidOperationException(message);
+            }
+        }
+
+        // Each operation reads these once, at its start. See ARCHITECTURE.md "Stack Exhaustion".
+        internal static int StackSplitDepth()
+        {
+            bool browser = LimitsBrowser();
+            return TestStackSplitDepth ?? (browser ? StackSplitDepthBrowser : StackSplitDepthDesktop);
+        }
+
+        internal static int StackCeilingDepth()
+        {
+            bool browser = LimitsBrowser();
+            return TestStackCeilingDepth ?? (browser ? StackCeilingDepthBrowser : StackCeilingDepthDesktop);
+        }
+
+        /// <summary>
         /// Makes Dec rediscover converters and types on next use, picking up assemblies loaded since it last looked.
         /// </summary>
         /// <remarks>
@@ -215,6 +342,9 @@ namespace Dec
         internal static bool TestRefEverything = false;
         internal static bool TestForceFallbackEmit = false;
         internal static int? TestChecksumSplitDepth = null;
+        internal static int? TestStackSplitDepth = null;
+        internal static int? TestStackCeilingDepth = null;
+        internal static bool? TestPlatformBrowser = null;
 
         static Config()
         {

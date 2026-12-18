@@ -579,8 +579,10 @@ namespace Dec
             List<(ParseCommand command, ReaderNodeParseable node)> ordersOverride = null)
         {
             // Every descent of the reader passes through here, so this is the one place it checks for stack exhaustion; new recursion must come through here too. See ARCHITECTURE.md "Stack Exhaustion".
-            StackGuard.Check(globals.stackGuard, nodes != null && nodes.Count > 0 ? nodes[0] : null);
+            StackGuard.Check(globals.stackGuard, nodes != null && nodes.Count > 0 ? nodes[0] : null, globals.depth);
 
+            // globals is this call's own copy, so everything parsed beneath sees one more level.
+            ++globals.depth;
             var result = ParseElement_Worker(nodes, type, original, globals, recSettings, fieldInfo, isRootDec, hasReferenceId, asThis, ordersOverride);
 
             // I just really don't want to put this code at the end of *every single return*, that would be insane

@@ -17,6 +17,12 @@ namespace DecTest
 
             // But reset stuff just in case.
             Dec.Config.CultureInfo = new System.Globalization.CultureInfo("en-US");
+
+            // The mode the docs tell users to avoid, because the suite wants each platform tested at its own limits: the wasm cells at the browser's, desktop at desktop's.
+            Dec.Config.SetEnvironmentLimits(Dec.Config.EnvironmentLimits.PlatformLimitsOptimal);
+            Dec.Config.TestPlatformBrowser = null;
+            Dec.Config.TestStackSplitDepth = null;
+            Dec.Config.TestStackCeilingDepth = null;
             Dec.Config.CompatTypeLookup = null;
             Dec.Config.CompatDecLookup = null;
 
@@ -499,6 +505,18 @@ namespace DecTest
             {
                 Assert.IsTrue(false, "Bad case for behavior mode!");
             }
+        }
+
+        // Every report of data nested too deeply, whether the stack ran low or a limit stopped it, shares this wording.
+        protected static bool IsGuardError(string err)
+        {
+            return err.Contains("nested too deeply");
+        }
+
+        // For tests that pin the desktop limits' thresholds; the wasm cells otherwise run with the browser limits.
+        protected static void StackLimitsDesktop()
+        {
+            Dec.Config.TestPlatformBrowser = false;
         }
 
         public System.Reflection.Assembly GetDecAssembly()

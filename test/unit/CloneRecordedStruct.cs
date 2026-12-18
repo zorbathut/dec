@@ -397,6 +397,8 @@ namespace DecTest
         [Test]
         public void PastDepthWarning([Values(40, 60)] int length)
         {
+            StackLimitsDesktop();
+
             // Unshared, so every link nests one deeper; past 50 the general path warns about it.
             var head = new Chain();
             var link = head;

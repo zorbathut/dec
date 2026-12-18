@@ -219,6 +219,8 @@ namespace DecTest
         [Test]
         public void DepthUnsharedWarning([ValuesExcept(RecorderMode.Validation, RecorderMode.Checksum)] RecorderMode mode)
         {
+            StackLimitsDesktop();
+
             // Deeper than a wasm interpreter's stack; there the stack guard refuses it instead, which the StackGuard tests cover.
             DecUtilLib.Capabilities.Require(DecUtilLib.Capability.DeepStack);
 
@@ -278,6 +280,8 @@ namespace DecTest
         [Test]
         public void DepthTrueUnshared([ValuesExcept(RecorderMode.Validation, RecorderMode.Checksum)] RecorderMode mode)
         {
+            StackLimitsDesktop();
+
             // Deeper than a wasm interpreter's stack; there the stack guard refuses it instead, which the StackGuard tests cover.
             DecUtilLib.Capabilities.Require(DecUtilLib.Capability.DeepStack);
 
@@ -1225,6 +1229,8 @@ namespace DecTest
         [Test]
         public void DepthStrippedTwice([ValuesExcept(RecorderMode.Simple)] RecorderMode mode)
         {
+            StackLimitsDesktop();
+
             // The payload's home is deeper than the depth limiter's cutoff, so the depth pass gets a look at it after it's already been hoisted into the refs block.
             const int depth = 30;
 

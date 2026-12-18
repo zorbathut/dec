@@ -25,11 +25,11 @@
     <RunAOTCompilation>true</RunAOTCompilation>
   </PropertyGroup>
   <PropertyGroup Condition="'$(DecWasmVariant)' == 'mono-aot'">
-    <DecWasmMissingCapabilities>RuntimeCompile,Threads,SourceTree,GuardReliable,PreciseGc</DecWasmMissingCapabilities>
+    <DecWasmMissingCapabilities>RuntimeCompile,Threads,SourceTree,PreciseGc</DecWasmMissingCapabilities>
   </PropertyGroup>
   <PropertyGroup Condition="'$(DecWasmVariant)' == 'mono-aot-threads'">
     <WasmEnableThreads>true</WasmEnableThreads>
-    <DecWasmMissingCapabilities>RuntimeCompile,SourceTree,GuardReliable,PreciseGc</DecWasmMissingCapabilities>
+    <DecWasmMissingCapabilities>RuntimeCompile,SourceTree,PreciseGc</DecWasmMissingCapabilities>
   </PropertyGroup>
   <PropertyGroup Condition="'$(DecWasmVariant)' == 'coreclr-interp'">
     <!-- .NET 11's CoreCLR on wasm: interpreter only, no AOT, no threads. -->

@@ -10,6 +10,8 @@ namespace Dec
     {
         public string ComposeXml(bool pretty, Recorder.IUserSettings userSettings = null)
         {
+            Config.EnvironmentLimitsRequire();
+
             Serialization.Initialize();
 
             using (var _ = new CultureInfoScope(Config.CultureInfo))
