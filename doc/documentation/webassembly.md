@@ -4,9 +4,9 @@ Dec's test suite runs on .NET 11's browser WebAssembly runtimes: Mono interprete
 
 ## Deeply nested data
 
-The wasm interpreters have small stacks. Reading, parsing, or checksumming data nested a few hundred levels deep without `.Shared()` links runs out of stack well before it would on desktop. Dec detects this and reports an error instead of crashing: `Recorder.Read` and `ReadSimple` return default, the parser keeps what it read of that dec, and `Recorder.Checksum` throws rather than return a value. Recording long chains of objects with `.Shared()` lets Dec write them as references, which keeps them shallow.
+The wasm interpreters have small stacks. Reading or parsing data nested a few hundred levels deep without `.Shared()` links runs out of stack well before it would on desktop. Dec detects this and reports an error instead of crashing: `Recorder.Read` and `ReadSimple` return default, the parser keeps what it read of that dec, and `Recorder.Checksum` throws rather than return a value. Recording long chains of objects with `.Shared()` lets Dec write them as references, which keeps them shallow.
 
-Some limits remain. Dec's check covers its own recursion, so a `Record()` function that itself uses a lot of stack between calls into Dec can still overflow. On the experimental CoreCLR interpreter the check fires but the runtime overflows anyway, so deep data still crashes there. And with Mono AOT, `Recorder.Checksum` of data nested more than about a thousand levels runs out of the browser's own stack, which Dec can't see, and crashes.
+Some limits remain. Dec's check covers its own recursion, so a `Record()` function that itself uses a lot of stack between calls into Dec can still overflow. On the experimental CoreCLR interpreter the check fires but the runtime overflows anyway, so deep data still crashes there. And with Mono AOT, nesting that `Recorder.Checksum` can't split, such as containers inside containers, runs out of the browser's own stack after about a thousand levels, which Dec can't see, and crashes.
 
 ## Trimming
 

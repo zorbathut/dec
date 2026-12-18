@@ -1494,4 +1494,88 @@ namespace DecBenchmark
         [Benchmark] public ConverterHolder Read() => Recorder.Read<ConverterHolder>(serialized);
         [Benchmark] public ConverterHolder Clone() => Recorder.Clone(data);
     }
+
+    // Shaped like a scene graph: children in a shared list, a shared backlink to the parent, a few fields per node.
+    public class SceneNode : IRecordable
+    {
+        public SceneNode parent;
+        public List<SceneNode> children = new List<SceneNode>();
+        public int id;
+        public float weight;
+        public string name;
+        public List<int> tags;
+
+        public void Record(Recorder recorder)
+        {
+            recorder.Shared().Record(ref parent, "parent");
+            recorder.Shared().Record(ref children, "children");
+            recorder.Record(ref id, "id");
+            recorder.Record(ref weight, "weight");
+            recorder.Record(ref name, "name");
+            recorder.Record(ref tags, "tags");
+        }
+    }
+
+    public enum SceneShape
+    {
+        // 4 children per node, 6 levels: 1,365 nodes, 12 nodes deep, so it never reaches a split of 24.
+        Wide,
+        // 2 children per node, 11 levels: 2,047 nodes, 22 nodes deep.
+        Binary,
+        // A single chain, 200 levels: 400 nodes deep.
+        Chain,
+    }
+
+    [MemoryDiagnoser]
+    public class DeepTreeBenchmarks : BenchmarkBase
+    {
+        [Params(SceneShape.Wide, SceneShape.Binary, SceneShape.Chain)]
+        public SceneShape Shape;
+
+        // int.MaxValue never splits, which is how Checksum ran before it could split at all.
+        [Params(int.MaxValue, 100, 24)]
+        public int Split;
+
+        private SceneNode root;
+
+        [GlobalSetup]
+        public void Setup()
+        {
+            SetupDec(explicitTypes: new[] { typeof(SceneNode) });
+            FinishParser();
+
+            Dec.Config.TestChecksumSplitDepth = Split;
+
+            int nextId = 0;
+            SceneNode Build(SceneNode parent, int levels, int branch)
+            {
+                var node = new SceneNode { parent = parent, id = nextId++, weight = nextId * 0.5f, name = $"node{nextId}", tags = new List<int> { nextId, nextId + 1 } };
+                if (levels > 1)
+                {
+                    for (int i = 0; i < branch; ++i)
+                    {
+                        node.children.Add(Build(node, levels - 1, branch));
+                    }
+                }
+                return node;
+            }
+
+            switch (Shape)
+            {
+                case SceneShape.Wide: root = Build(null, 6, 4); break;
+                case SceneShape.Binary: root = Build(null, 11, 2); break;
+                case SceneShape.Chain: root = Build(null, 200, 1); break;
+            }
+        }
+
+        [GlobalCleanup]
+        public void Cleanup()
+        {
+            Dec.Config.TestChecksumSplitDepth = null;
+            CleanupDec();
+        }
+
+        [Benchmark] public ulong Checksum() => Recorder.Checksum(root);
+        [Benchmark] public string Write() => Recorder.Write(root);
+    }
 }

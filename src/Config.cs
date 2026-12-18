@@ -214,6 +214,7 @@ namespace Dec
         internal static UnitTestParameters TestParameters = null;
         internal static bool TestRefEverything = false;
         internal static bool TestForceFallbackEmit = false;
+        internal static int? TestChecksumSplitDepth = null;
 
         static Config()
         {

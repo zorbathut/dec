@@ -17,8 +17,60 @@ namespace Dec
         internal readonly Dictionary<object, int> seenReferences;
         internal readonly HashSet<object> seenReferencesUnordered;
 
-        // One node per depth, reused: a checksum walk is strictly depth-first and holds on to no children, so a node's subtree is always finished before its next sibling is created.
+        // One node per depth, reused: a checksum walk is strictly depth-first and holds on to no children, so a node's subtree is always finished before its next sibling is created. A deferred body runs only once the walk has unwound past the depth it resumes at, so it never takes a node that's still in use.
         private List<WriterNodeChecksum> nodes = new List<WriterNodeChecksum>();
+
+        // How deep the walk goes before a record or convertible body is deferred and resumed from a shallow stack. Fixed rather than taken from Config, so a checksum comes out the same on every platform. See ARCHITECTURE.md "Stack Exhaustion".
+        internal const int SplitDepthDefault = 24;
+        internal readonly int splitDepth = Config.TestChecksumSplitDepth ?? SplitDepthDefault;
+
+        private struct Pending
+        {
+            public object Value;
+            // Null for an IRecordable.
+            public Converter Converter;
+            public Recorder.Settings Settings;
+            public Path Path;
+        }
+
+        // Run last-in first-out; any order would do, as long as it depends only on the data. Created on first use, since most checksums never split.
+        private List<Pending> pending;
+
+        internal void Defer(object value, Converter converter, Recorder.Settings settings, Path path)
+        {
+            if (pending == null)
+            {
+                pending = new List<Pending>();
+            }
+
+            pending.Add(new Pending { Value = value, Converter = converter, Settings = settings, Path = path });
+        }
+
+        // Runs every deferred body, each on a node at `depth`, which must be one past the deepest node still in use.
+        internal bool PendingAny()
+        {
+            return pending != null && pending.Count > 0;
+        }
+
+        internal void DrainPending(int depth)
+        {
+            while (pending != null && pending.Count > 0)
+            {
+                var item = pending[pending.Count - 1];
+                pending.RemoveAt(pending.Count - 1);
+
+                var node = NodeAt(depth);
+                node.Resume(item.Settings, item.Path);
+                if (item.Converter == null)
+                {
+                    node.RecorderRun((IRecordable)item.Value);
+                }
+                else
+                {
+                    node.ConvertibleRun(item.Converter, item.Value);
+                }
+            }
+        }
 
         internal WriterNodeChecksum NodeAt(int depth)
         {
@@ -64,6 +116,11 @@ namespace Dec
             checksum = push;
             return result;
         }
+        internal bool PathsWanted()
+        {
+            return stopAt > 0;
+        }
+
         internal ulong FinishChecksum()
         {
             return checksum;
@@ -102,6 +159,12 @@ namespace Dec
         public WriterNodeChecksum Start()
         {
             return WriterNodeChecksum.Start(this);
+        }
+
+        // After the root has been composed, with every node free again.
+        internal void DrainPendingAll()
+        {
+            DrainPending(0);
         }
     }
 
@@ -185,6 +248,46 @@ namespace Dec
             node.Reuse(settings, path);
             node.unordered = unordered;
             return node;
+        }
+
+        // Takes up a deferred body's position again, now on a shallow stack. Nothing is deferred in an unordered context, so it never resumes in one.
+        internal void Resume(Recorder.Settings settings, Path path)
+        {
+            Reuse(settings, PathPending.Built(path));
+            unordered = false;
+        }
+
+        // Stands in for a deferred body's path when nothing will read it back but an error message.
+        private static readonly Path PathDeferred = new PathRoot("(deeply nested)");
+
+        // A deferred body's path has to be built now, while the ancestors it describes are still in place, but building it allocates along the whole chain, so it's built only when ChecksumDiff will report it.
+        private Path DeferredPath()
+        {
+            return writer.PathsWanted() ? Path : PathDeferred;
+        }
+
+        // Defers only where no PushChecksum block is open, since a deferred body's tokens land after that block has been folded in.
+        private bool SplitHere()
+        {
+            return !unordered && depth >= writer.splitDepth;
+        }
+
+        // Runs deferred bodies before the walk enters an unordered context whose contents could reach a shared object. An object a deferred body reaches would otherwise be seen first in the unordered context, which checksum can't number.
+        //
+        // The drain runs on the current stack, so a structure with such a context at every level stops splitting; contents that can't hold a reference are skipped so that tag sets and keyed dictionaries don't do that. See ARCHITECTURE.md "Stack Exhaustion".
+        private void DrainBeforeUnordered(Type contents)
+        {
+            if (!writer.PendingAny())
+            {
+                return;
+            }
+
+            if (contents.IsPrimitive || contents.IsEnum || contents == typeof(string) || contents == typeof(decimal) || typeof(Type).IsAssignableFrom(contents) || typeof(Dec).IsAssignableFrom(contents))
+            {
+                return;
+            }
+
+            writer.DrainPending(depth + 1);
         }
 
         internal WriterNodeChecksum(WriterChecksum writer, int depth)
@@ -515,7 +618,10 @@ namespace Dec
 
         public override void WriteDictionary(IDictionary value)
         {
-            Type referencedType = value.GetType().GetGenericInterfaceArguments(typeof(IDictionary<,>))[1];
+            var dictionaryArguments = value.GetType().GetGenericInterfaceArguments(typeof(IDictionary<,>));
+            Type referencedType = dictionaryArguments[1];
+
+            DrainBeforeUnordered(dictionaryArguments[0]);
 
             writer.AddChecksum((int)NodeTag.Dictionary, this);
             writer.AddChecksum((ulong)value.Count, this);
@@ -581,6 +687,8 @@ namespace Dec
                     // these entries. Pair each key checksum with its value, then
                     // accumulate pairs order-independently (addition, not XOR, so
                     // identical pairs don't cancel out).
+                    DrainBeforeUnordered(referencedType);
+
                     ulong groupAccumulator = 0;
                     for (int j = groupStart; j < i; j++)
                     {
@@ -598,6 +706,8 @@ namespace Dec
         public override void WriteHashSet(IEnumerable value)
         {
             Type referencedType = value.GetType().GetGenericInterfaceArguments(typeof(ISet<>))[0];
+
+            DrainBeforeUnordered(referencedType);
 
             writer.AddChecksum((int)NodeTag.HashSet, this);
             writer.AddChecksum((ulong)value.Cast<object>().Count(), this);
@@ -685,6 +795,12 @@ namespace Dec
 
             writer.AddChecksum((int)NodeTag.Record, this);
 
+            if (SplitHere())
+            {
+                writer.Defer(value, null, RecorderSettings, DeferredPath());
+                return;
+            }
+
             RecorderRun(value);
         }
 
@@ -700,10 +816,21 @@ namespace Dec
         {
             StackGuard.Check(writer.stackGuard, null);
 
+            writer.AddChecksum((int)NodeTag.Convertible, this);
+
+            if (SplitHere())
+            {
+                writer.Defer(value, converter, RecorderSettings, DeferredPath());
+                return;
+            }
+
+            ConvertibleRun(converter, value);
+        }
+
+        internal void ConvertibleRun(Converter converter, object value)
+        {
             try
             {
-                writer.AddChecksum((int)NodeTag.Convertible, this);
-
                 if (converter is ConverterString converterString)
                 {
                     WriteString(converterString.WriteObj(value));

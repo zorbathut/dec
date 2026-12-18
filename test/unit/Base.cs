@@ -41,6 +41,7 @@ namespace DecTest
             withinExpect = false;
 
             Dec.Config.TestForceFallbackEmit = false;
+            Dec.Config.TestChecksumSplitDepth = null;
 
             Dec.Config.UsingNamespaces = new string[0];
 

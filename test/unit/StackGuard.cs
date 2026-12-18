@@ -16,6 +16,13 @@ namespace DecTest
         private const int Depth = 5000;
         private const int SmallStack = 256 * 1024;
 
+        [SetUp]
+        public void ChecksumUnsplit()
+        {
+            // Checksum would otherwise split these chains and never reach the guard.
+            Dec.Config.TestChecksumSplitDepth = int.MaxValue;
+        }
+
         public class GuardChain : Dec.IRecordable
         {
             public GuardChain child;
@@ -253,6 +260,23 @@ namespace DecTest
             });
 
             Assert.AreEqual(7, result.child.child.child.payload);
+        }
+
+        [Test]
+        public void Checksum_DeepUnshared_SplitsInsteadOfTripping()
+        {
+            Dec.Config.TestChecksumSplitDepth = null;
+
+            var chain = BuildChain(Depth);
+            ulong lhs = 0;
+            ulong rhs = 1;
+            RunOnSmallStack(() =>
+            {
+                lhs = Dec.Recorder.Checksum(chain);
+                rhs = Dec.Recorder.Checksum(BuildChain(Depth));
+            });
+
+            Assert.AreEqual(lhs, rhs);
         }
 
         [Test]

@@ -31,6 +31,7 @@ All notable changes to this project will be documented in this file.
 * `ConfigErrors` and `PostLoad` are now marked `[Obsolete]` in favor of `[Dec.Setup]` functions. They'll be removed in the future.
 
 ### Improved
+* `Recorder.Checksum` splits deeply nested records the way Write and Clone do, so their depth no longer runs it out of stack; checksums of deep data change.
 * Performance improvements to `Recorder.Clone`, `Recorder.Checksum`, `Recorder.Read`, `Recorder.Write`, and dec parsing. Some of these need .NET 6 or later, or runtime code generation, so the netstandard2.1 build (Unity), IL2CPP, and NativeAOT get less of them.
   * Changes:
     * `Recorder.Clone` and `Recorder.Checksum` reuse their internal state within a call, and their reference tables between calls on the same thread. Those tables can keep up to around 12 MB per thread when one thread runs both on very large graphs.

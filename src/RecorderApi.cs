@@ -338,7 +338,9 @@ namespace Dec
         ///
         /// This does not guarantee immutability between versions of Dec; the result may change on library update. Also, unlike normal Dec serialization, Checksum is very sensitive to underlying types. As an example, it will generate different results for SomeEnum.SomeValue and "SomeValue". In general, permanent storage of Checksums is not recommended; this is designed for runtime comparisons only.
         ///
-        /// The Checksum system does not currently have a working solution for shared objects or for splitting deep nesting. Data nested too deeply for the stack is reported as an error, and the checksum throws rather than return a value. If you need this in your project, please ask on Discord.
+        /// The Checksum system does not currently have a working solution for shared objects. If you need this in your project, please ask on Discord.
+        ///
+        /// Deeply nested records are split off and checksummed later from a shallow stack, at a fixed depth, so the result is the same on every platform. Nesting that can't be split, such as containers inside containers, is reported as an error once it's too deep for the stack, and the checksum throws rather than return a value.
         ///
         /// Each thread keeps the tables this uses to track references from one call to the next, up to around 12 MB per thread when it runs both Clone and Checksum on very large object graphs; a graph of more than 100,000 objects doesn't keep them.
         /// </remarks>
@@ -441,6 +443,7 @@ namespace Dec
             try
             {
                 Serialization.ComposeElement(writerChecksum.Start(), value, typeof(T));
+                writerChecksum.DrainPendingAll();
             }
             catch (StackGuardException)
             {
