@@ -591,6 +591,43 @@ namespace DecTest
             Assert.IsNull(clone.tail);
         }
 
+        public class DeepSharedWithUnsharedField : IRecordable
+        {
+            public DeepSharedWithUnsharedField next;
+            public List<int> payload = new List<int> { 1, 2, 3 };
+
+            public void Record(Dec.Recorder recorder)
+            {
+                recorder.Shared().Record(ref next, "next");
+                recorder.Record(ref payload, "payload");
+            }
+        }
+
+        [Test]
+        public void DeepShared_UnsharedFieldsPastDeferral_NoDepthWarnings()
+        {
+            // Every link is deferred once the chain passes the shared split, each resolved from a fresh stack; the unshared list fields along the way sit only one level below their link, so they're nowhere near a real unshareable stack.
+            const int depth = 300;
+
+            var root = new DeepSharedWithUnsharedField();
+            var link = root;
+            for (int i = 1; i < depth; ++i)
+            {
+                link.next = new DeepSharedWithUnsharedField();
+                link = link.next;
+            }
+
+            var clone = Dec.Recorder.Clone(root);
+
+            int count = 0;
+            for (var current = clone; current != null; current = current.next)
+            {
+                CollectionAssert.AreEqual(new[] { 1, 2, 3 }, current.payload);
+                ++count;
+            }
+            Assert.AreEqual(depth, count);
+        }
+
         private static long CloneAllocatedBytes<T>(T value)
         {
             long before = System.GC.GetAllocatedBytesForCurrentThread();

@@ -567,6 +567,8 @@ namespace Dec
                     // Captures only `this`; capturing the local originalType would allocate a closure on every call, deferred or not.
                     writer.RegisterPendingWrite(() =>
                     {
+                        // The pending write runs from a fresh stack, so this node's children count from here; recorded children read `depth` directly rather than going through resetDepth.
+                        depth = 0;
                         CreateResult_Resolve(original.GetType(), resetDepth: true);
                         (original as IPostCloneOriginal)?.PostCloneOriginal();
                         (result as IPostCloneNew)?.PostCloneNew();

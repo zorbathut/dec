@@ -75,6 +75,7 @@ All notable changes to this project will be documented in this file.
 * NullReferenceException serializing tuples in trimmed builds, such as WebAssembly and NativeAOT publishes.
 * Duplicate dictionary keys compared with default equality instead of the dictionary's comparer in trimmed builds.
 * Process-killing stack overflow reading, parsing, or checksumming deeply nested unshared data. It's reported as an error instead, and the read or checksum is abandoned; the parser keeps what it read of that dec.
+* Spurious `Recorder.Clone` depth warnings for unshared fields deep inside `.Shared()` structures.
 * Recorder.Read crash on a `<Ref>` element with invalid `class`.
 * Deep shared objects at exactly the wrong depth could end up corrupted.
 * Typo in the shared-reference mismatch error message.
