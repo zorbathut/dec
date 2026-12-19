@@ -8,6 +8,9 @@ on:
 jobs:
   build:
     runs-on: ubuntu-22.04
+    permissions:
+      contents: write  # create the GitHub release and upload its asset
+      id-token: write  # OIDC token for NuGet trusted publishing
 
     steps:
     - uses: actions/checkout@v1
@@ -58,6 +61,11 @@ jobs:
         asset_content_type: application/zip
     - name: NuGet pack
       run: dotnet pack src/dec.csproj -c Release --output . -p:PackageVersion=${{ env.VERSION_NUMBER }}
+    - name: NuGet login
+      uses: NuGet/login@v1
+      id: nuget_login
+      with:
+        user: zorbathut
     - name: NuGet push
-      run: dotnet nuget push "*.nupkg" --api-key ${{ secrets.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json
+      run: dotnet nuget push "*.nupkg" --api-key ${{ steps.nuget_login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json
 
